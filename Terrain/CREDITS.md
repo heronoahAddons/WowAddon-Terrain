@@ -9,11 +9,15 @@ Its functions follow a path, lead a player, pick the nearest of many places and 
 Changed: the global names, the folder names, the .toc files and this note. Left out: PACK.json. The code and the maps are otherwise as they
 were released. `update.py` in Terrain's source does the whole conversion.
 
-- Router: started from Shortest Path Forever, Copyright (C) 2026 Cillian Berragan; changes by the Polestar authors
-- 3D navigation meshes: Swiftpath, Copyright (C) 2026 Joey (Sefu)
-- Navigation maps: Leffe
+## Thank you
 
-All of it is under the GNU General Public License, version 3 or later (`LICENSE`). The original credits follow.
+- **The Polestar authors**, Copyright (c) 2026, for the router, the way the maps are made, and for giving all of it away as free software.
+- **Cillian Berragan**, Copyright (C) 2026, whose Shortest Path Forever (https://github.com/cjber/shortest-path-forever) the router started from.
+- **Joey (Sefu)**, Copyright (C) 2026, for the 3D meshes of Swiftpath (https://github.com/Sefurio/swiftpath-opensource) that the maps here are made from.
+- **Leffe**, whose navigation maps Polestar walked on before the 3D ones. His map files are not part of Terrain.
+- **Mikko Mononen**, for Recast and Detour, the kind of mesh the maps use.
+
+Terrain is under the GNU General Public License, version 3 (`LICENSE`). The original credits follow.
 
 ---
 

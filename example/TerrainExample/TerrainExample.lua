@@ -1,23 +1,27 @@
--- Put a pin on the world map, type /walk, and follow the text. Type /walk again to stop.
--- /walk water shows the way for a player who can walk on water, with the shores.
--- Inside a cave or a building, /wayout leads you outside.
--- 월드맵에 핀을 찍고 /walk 를 입력한 뒤 글자를 따라가세요. 다시 입력하면 멈춰요.
--- /walk water 는 물 위를 걸을 수 있을 때의 길과 물가를 보여 줘요.
--- 동굴이나 건물 안에서 /wayout 을 입력하면 밖으로 안내해요.
+-- Everything starts with /terrain, so this addon takes one command and leaves the others alone.
+--   /terrain walk    put a pin on the world map first, then follow the text
+--   /terrain water   the same for a player who can walk on water, with the shores
+--   /terrain out     inside a cave or a building: the way outside
+--   /terrain stop    stop
+-- Making your own addon from this? Use your addon's name in place of /terrain.
+--
+-- 명령어는 모두 /terrain 으로 시작해요. 다른 애드온이 쓸 말을 빼앗지 않으려고 하나만 써요.
+--   /terrain walk    월드맵에 핀을 먼저 찍고, 나오는 글자를 따라가세요
+--   /terrain water   물 위를 걸을 수 있을 때의 길과 물가를 보여 줘요
+--   /terrain out     동굴이나 건물 안에서 밖으로 안내해요
+--   /terrain stop    멈춰요
+-- 이 파일로 내 애드온을 만들 때는 /terrain 대신 내 애드온 이름을 쓰세요.
 
 local text = UIParent:CreateFontString(nil, 'OVERLAY', 'GameFontNormalLarge')
 text:SetPoint('TOP', 0, -160)
 
 local ARRIVED = 5 -- yards / 야드
-local guide, leaving -- what /walk and /wayout are doing / 지금 하는 안내
+local job, ticker -- what is running now / 지금 하는 안내
 
 local function stop(why)
-  Terrain.Cancel(guide)
-  if leaving then
-    Terrain.Cancel(leaving.job)
-    if leaving.ticker then leaving.ticker:Cancel() end
-  end
-  guide, leaving = nil, nil
+  Terrain.Cancel(job)
+  if ticker then ticker:Cancel() end
+  job, ticker = nil, nil
   text:SetText(why or '')
 end
 
@@ -47,29 +51,40 @@ local function onStep(step, why)
   end
 end
 
-SLASH_TERRAINEXAMPLE1 = '/walk'
-SlashCmdList.TERRAINEXAMPLE = function(msg)
-  if guide or leaving then return stop() end
+local commands = {}
+
+function commands.walk(opts)
   local pin = C_Map.GetUserWaypoint()
   if not pin then return print('Put a pin on the map first. / 지도에 핀을 먼저 찍어 주세요.') end
   local map, x, y = Terrain.FromMap(pin.uiMapID, pin.position.x, pin.position.y)
   if not map then return print('This map has no paths. / 이 지도에서는 길을 찾을 수 없어요.') end
-  guide = Terrain.Guide(map, { x = x, y = y }, onStep, { water = msg == 'water' })
+  job = Terrain.Guide(map, { x = x, y = y }, onStep, opts)
 end
 
-SLASH_TERRAINWAYOUT1 = '/wayout'
-SlashCmdList.TERRAINWAYOUT = function()
-  if guide or leaving then return stop() end
+function commands.water() commands.walk({ water = true }) end
+
+function commands.out()
   local x, y, _, map = UnitPosition('player')
   if not x then return print('Not here. / 여기에서는 안 돼요.') end
-  leaving = {}
   text:SetText('Looking for the way out...')
-  leaving.job = Terrain.WayOut(map, { x = x, y = y }, function(points, why)
+  job = Terrain.WayOut(map, { x = x, y = y }, function(points, why)
     if not points then return stop(why == 'outside' and 'You are outside.' or 'No way out: ' .. tostring(why)) end
     local where = Terrain.Follow(points)
-    leaving.ticker = C_Timer.NewTicker(0.1, function()
+    ticker = C_Timer.NewTicker(0.1, function()
       local px, py = UnitPosition('player')
       if px then onStep(where(px, py)) end
     end)
   end)
+end
+
+function commands.stop() end -- every command stops what was running first / 어떤 명령이든 하던 안내를 먼저 멈춰요
+
+SLASH_TERRAIN1 = '/terrain'
+SlashCmdList.TERRAIN = function(msg)
+  local command = commands[msg:lower():match('%a+')]
+  if not command then
+    return print('/terrain walk · water · out · stop')
+  end
+  stop()
+  command()
 end

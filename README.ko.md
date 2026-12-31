@@ -4,7 +4,9 @@
 
 **어느 애드온이든 걷는 길을 안내할 수 있게 해 줘요.** 월드 오브 워크래프트: 포에버용 · [English](README.md)
 
-어디로 갈지는 만드시는 애드온이 정하고, 어떻게 걸어갈지는 지형 엔진이 알려 줘요. 산은 돌아가고 다리, 동굴 입구, 계단, 승강기를 지나가요. 다른 애드온은 필요 없어요. 화면에는 아무것도 그리지 않으니 어떻게 보여 줄지는 마음대로 정하세요.
+어디로 갈지는 만드시는 애드온이 정하고, 어떻게 걸어갈지는 지형 엔진이 알려 줘요. 산은 돌아가고 다리, 동굴 입구, 계단, 승강기를 지나가요. 어떻게 보여 줄지는 마음대로 정하세요.
+
+**혼자서는 쓸 수 없어요.** 창도 화살표도 명령어도 없어요. 다른 애드온이 필요하다고 할 때 설치하거나, 내 애드온을 만들 때 불러서 쓰는 애드온이에요.
 
 **왜 만들었나요?** 폴스타는 길을 아주 잘 찾지만 퀘스트 안내까지 모두 담은 큰 애드온이라 설치하면 약 165MB예요(0.5.1). 길만 필요한 사람에게는 무거워서, 지형과 길 찾기만 가볍게 떼어 냈어요. 설치하면 약 32MB이고, 처음 길을 물을 때 지금 있는 대륙만 읽어요.
 
@@ -24,7 +26,16 @@ end)
 Terrain.Cancel(guide)   -- 다 썼으면 멈춰요
 ```
 
-[example/TerrainExample](example/TerrainExample)은 바로 돌아가는 작은 애드온이에요. 폴더를 `Interface/AddOns`에 복사하고, 지도에 핀을 찍은 뒤 `/walk`를 입력해 보세요. 동굴 안에서는 `/wayout`을 입력하면 돼요.
+[example/TerrainExample](example/TerrainExample)은 바로 돌아가는 작은 애드온이에요. 폴더를 `Interface/AddOns`에 복사하고, 지도에 핀을 찍은 뒤 `/terrain walk`를 입력해 보세요.
+
+| 예제의 명령어 | |
+|---|---|
+| `/terrain walk` | 지도에 찍은 핀까지 안내해요 |
+| `/terrain water` | 물 위를 걸을 수 있을 때 핀까지 가는 길을 안내해요 |
+| `/terrain out` | 동굴이나 건물에서 밖으로 안내해요 |
+| `/terrain stop` | 멈춰요 |
+
+명령어는 모든 애드온이 함께 쓰는 자리예요. 내 애드온 이름 하나만 쓰고 나머지는 그 뒤에 붙이세요.
 
 ## 함수
 
@@ -39,6 +50,30 @@ Terrain.Cancel(guide)   -- 다 썼으면 멈춰요
 | `Terrain.FromMap(uiMapID, x, y)` | 지역 지도의 자리를 세계 좌표로 바꿔요 | `map, x, y` |
 | `Terrain.Available(map)` | 이 대륙에서 지금 길을 찾을 수 있나요? | `true` 또는 `false` |
 | `Terrain.Cancel(job)` | `Guide`, `Find`, `Nearest`, `WayOut`이 돌려준 일을 멈춰요 | |
+
+### 복사해서 쓰세요
+
+```lua
+local x, y, _, map = UnitPosition('player')
+local me = { x = x, y = y }
+
+-- 걸어서 얼마나 먼가요?
+Terrain.Find(map, me, { x = -441, y = -2596 }, function(points, yards)
+  print(points and math.floor(yards) .. '야드' or '길이 없어요')
+end)
+
+-- 걸어서 제일 가까운 곳은 어디인가요?
+Terrain.Nearest(map, me, { { x = -441, y = -2596 }, { x = -956, y = -3754 } }, function(index, yards)
+  if index then print(index .. '번째 곳이 제일 가까워요') end
+end)
+
+-- 이 동굴에서 어떻게 나가나요?
+Terrain.WayOut(map, me, function(points, yards)
+  if points then
+    local where = Terrain.Follow(points)   -- where(x, y) 를 부르면 다음에 걸어갈 자리를 알려 줘요
+  end
+end)
+```
 
 **자리**는 `UnitPosition('player')`와 같은 세계 좌표 `{ x, y, z }`예요. 단위는 야드이고 x는 북쪽, y는 서쪽으로 커져요. `z`는 없어도 돼요. `map`은 동부 왕국 0, 칼림도어 1, 제프라스 섬 2991이에요.
 
@@ -68,8 +103,16 @@ Terrain.Cancel(guide)   -- 다 썼으면 멈춰요
 
 `python3 update.py --force`를 돌리면 폴스타 정식 버전을 받아 폴더를 다시 만들고 `check/`의 시험을 해요. `lua` 5.4와 깃허브 명령 `gh`가 필요해요.
 
-## 라이선스와 만든 사람들
+## 라이선스와 감사 인사
 
-GPL-3.0-or-later예요. 누구나 쓰고, 고치고, 나눌 수 있어요. 지형 엔진이나 고친 것을 나눌 때는 라이선스와 만든 사람들 글을 그대로 두고 소스도 함께 공개해 주세요.
+라이선스는 GNU GPL 버전 3이에요. 누구나 쓰고, 고치고, 나눌 수 있어요. 지형 엔진이나 고친 것을 나눌 때는 라이선스와 감사 인사를 그대로 두고 소스도 함께 공개해 주세요.
 
-길 찾기와 지도는 폴스타의 것을 고쳐 담았어요. Cillian Berragan(Shortest Path Forever)이 시작했고, 3D 지도는 Joey(Sefu), 지도는 Leffe가 만들었어요. 위의 함수는 새로 만들었어요. 폴스타 제작진이 만들거나 보증한 애드온은 아니에요. [전체 목록](Terrain/CREDITS.md)
+길 찾기와 지도는 [폴스타](https://github.com/Polestar-Guides/polestar)의 것을 고쳐 담았어요. 아래 분들께 감사드려요.
+
+- **폴스타 제작진**: 길 찾기와 지도를 만들고 누구나 쓰도록 공개해 주셨어요.
+- **Cillian Berragan**: 길 찾기는 이분의 [Shortest Path Forever](https://github.com/cjber/shortest-path-forever)에서 시작했어요.
+- **Joey(Sefu)**: 지도의 바탕이 된 [Swiftpath](https://github.com/Sefurio/swiftpath-opensource)의 3D 지형을 만들었어요.
+- **Leffe**: 3D 지도 이전에 폴스타가 쓰던 지도를 만들었어요. 이분의 지도 파일은 지형 엔진에 들어 있지 않아요.
+- **Mikko Mononen**: 이런 3D 지도의 방식인 Recast와 Detour를 만들었어요.
+
+퀘스트 안내와 화살표까지 갖춘 애드온이 필요하면 [폴스타](https://github.com/Polestar-Guides/polestar)를 설치하세요. 위의 함수는 새로 만들었어요. 폴스타 제작진이 만들거나 보증한 애드온은 아니에요. [전체 목록](Terrain/CREDITS.md)

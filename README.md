@@ -4,7 +4,9 @@
 
 **Walking paths for any addon.** For World of Warcraft: Forever. · [한국어](README.ko.md)
 
-Your addon knows where the player should go. Terrain tells it how to walk there: around mountains, over bridges, through cave mouths, up stairs and lifts. No other addon is needed, and it draws nothing by itself. What you show is up to you.
+Your addon knows where the player should go. Terrain tells it how to walk there: around mountains, over bridges, through cave mouths, up stairs and lifts. What you show is up to you.
+
+**It cannot be used on its own.** Terrain has no window, no arrow and no commands. It is a library: install it when an addon asks for it, or build your own addon on it.
 
 **Why it exists.** Polestar finds excellent walking paths, but it is a whole guide addon: about 165 MB installed (0.5.1). Terrain is for people who only want the paths. It takes about 32 MB, and reads only the continent you are on, when a path is first needed.
 
@@ -24,7 +26,16 @@ end)
 Terrain.Cancel(guide)   -- when you are done
 ```
 
-[example/TerrainExample](example/TerrainExample) is a small working addon. Copy the folder into `Interface/AddOns`, put a pin on the map and type `/walk`. In a cave, type `/wayout`.
+[example/TerrainExample](example/TerrainExample) is a small working addon. Copy the folder into `Interface/AddOns`, put a pin on the map and type `/terrain walk`.
+
+| Command of the example | |
+|---|---|
+| `/terrain walk` | to the pin on the map |
+| `/terrain water` | to the pin, for a player who can walk on water |
+| `/terrain out` | out of this cave or building |
+| `/terrain stop` | stop |
+
+All addons share one list of commands. So take one, your addon's name, and put the rest behind it.
 
 ## Functions
 
@@ -39,6 +50,30 @@ Terrain.Cancel(guide)   -- when you are done
 | `Terrain.FromMap(uiMapID, x, y)` | Turns a zone map spot into world yards | `map, x, y` |
 | `Terrain.Available(map)` | Can paths be found on this continent now? | `true` or `false` |
 | `Terrain.Cancel(job)` | Stops what `Guide`, `Find`, `Nearest` or `WayOut` returned | |
+
+### Copy and use
+
+```lua
+local x, y, _, map = UnitPosition('player')
+local me = { x = x, y = y }
+
+-- How far is it to walk?
+Terrain.Find(map, me, { x = -441, y = -2596 }, function(points, yards)
+  print(points and math.floor(yards) .. ' yards' or 'no path')
+end)
+
+-- Which flight master is the nearest on foot?
+Terrain.Nearest(map, me, { { x = -441, y = -2596 }, { x = -956, y = -3754 } }, function(index, yards)
+  if index then print('place', index, 'is the nearest') end
+end)
+
+-- How do I get out of this cave?
+Terrain.WayOut(map, me, function(points, yards)
+  if points then
+    local where = Terrain.Follow(points)   -- where(x, y) says where to walk next
+  end
+end)
+```
 
 **Places** are `{ x, y, z }` in world yards, as `UnitPosition('player')` gives them: x grows north, y grows west. `z` is optional. `map` is 0 for the Eastern Kingdoms, 1 for Kalimdor, 2991 for Zephras Isle.
 
@@ -79,8 +114,16 @@ Use it, change it, send it back. That is what the licence is for.
 
 `python3 update.py --force` fetches the Polestar release, rebuilds the folders and runs the checks in `check/`. It needs `lua` 5.4 and the GitHub CLI `gh`.
 
-## Licence and credits
+## Licence and thanks
 
-GPL-3.0-or-later. You may use, change and share it. If you share Terrain or a changed copy, keep the licence and the credits and share your source too.
+GNU General Public License, version 3. You may use, change and share it. If you share Terrain or a changed copy, keep the licence and the credits and share your source too.
 
-The path finding and the maps are a modified copy of Polestar's: started by Cillian Berragan (Shortest Path Forever), with 3D meshes by Joey (Sefu) and maps by Leffe. The functions above are new. Terrain is not made or endorsed by the Polestar team. [Full credits](Terrain/CREDITS.md).
+The path finding and the maps are a modified copy of [Polestar](https://github.com/Polestar-Guides/polestar)'s. Thank you to
+
+- the **Polestar authors**, for the router and the maps, and for giving them away as free software,
+- **Cillian Berragan**, whose [Shortest Path Forever](https://github.com/cjber/shortest-path-forever) the router started from,
+- **Joey (Sefu)**, for the 3D meshes of [Swiftpath](https://github.com/Sefurio/swiftpath-opensource) the maps are made from,
+- **Leffe**, whose navigation maps came before the 3D ones (his map files are not in Terrain),
+- **Mikko Mononen**, for Recast and Detour.
+
+If you want guides, quests and a finished arrow, install [Polestar](https://github.com/Polestar-Guides/polestar) itself. The functions above are new. Terrain is not made or endorsed by the Polestar team. [Full credits](Terrain/CREDITS.md).

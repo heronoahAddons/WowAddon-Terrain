@@ -1,18 +1,16 @@
 **Terrain - Route Engine (지형 엔진)** — Walking paths for other addons. 다른 애드온이 쓰는 길 찾기.
 
-For **World of Warcraft: Forever**. You only need this if another addon asks for it. It shows nothing by itself.
+⚠️ **It cannot be used on its own.** Terrain has no window, no arrow and no commands. Install it when another addon asks for it, or build your own addon on it. For **World of Warcraft: Forever**.
 
-**월드 오브 워크래프트: 포에버**용이에요. 다른 애드온이 필요하다고 할 때만 설치하면 돼요. 혼자서는 화면에 아무것도 안 보여요.
+⚠️ **혼자서는 쓸 수 없어요.** 창도 화살표도 명령어도 없어요. 다른 애드온이 필요하다고 할 때 설치하거나, 내 애드온을 만들 때 불러서 쓰세요. **월드 오브 워크래프트: 포에버**용이에요.
 
-🐞 **Found a bug or a path that makes no sense?** [Tell me here](https://github.com/heronoahAddons/feedback/issues/new/choose), or leave a comment. Say where you stood and where you wanted to go.
+## 🪶 Why I made it
 
-🐞 **버그나 이상한 길을 찾았나요?** [여기에 적어 주세요](https://github.com/heronoahAddons/feedback/issues/new/choose). 댓글도 괜찮아요. 서 있던 곳과 가려던 곳을 함께 적어 주세요.
+Polestar finds excellent walking paths, but it is a whole guide addon of about 165 MB. Some people only want the paths. So I took out just the terrain and the path finding, about 32 MB, added functions that are easy to call, and share the source so that anyone can build something better with it.
 
-## 🪶 Why
+## 🪶 왜 만들었나요
 
-Polestar finds excellent walking paths, but it is a whole guide addon of about 165 MB. Terrain is for people who only want the paths: about 32 MB, and it reads only the continent you are on.
-
-폴스타는 길을 아주 잘 찾지만 퀘스트 안내까지 담은 약 165MB의 큰 애드온이에요. 길만 필요한 사람을 위해 지형과 길 찾기만 약 32MB로 가볍게 떼어 냈어요. 지금 있는 대륙만 읽어요.
+폴스타는 길을 아주 잘 찾지만 퀘스트 안내까지 담은 약 165MB의 큰 애드온이에요. 길만 필요한 사람에게는 무거워서 지형과 길 찾기만 약 32MB로 떼어 냈어요. 거기에 부르기 쉬운 함수를 더했어요. 누구나 더 좋은 애드온을 편하게 만들 수 있도록 소스도 모두 공개해요.
 
 ## 🥾 What it does
 
@@ -20,9 +18,9 @@ Polestar finds excellent walking paths, but it is a whole guide addon of about 1
 - Covers the Eastern Kingdoms, Kalimdor and Zephras Isle.
 - The maps load only when an addon first asks for a path, and never in combat.
 - Avoids settlements of the other faction and drops that would hurt you.
-- Knows your level: it goes around monsters that are dangerous to you and walks straight past the ones that are not.
-- Leads you out of caves and buildings by the shortest way.
-- Knows the quicker way for someone who can walk on water, so an addon can tell you before you set out.
+- **From 1.5:** knows your level. It goes around monsters that are dangerous to you and walks straight past the ones that are not.
+- **From 1.5:** leads you out of caves and buildings by the shortest way.
+- **From 1.5:** knows the quicker way for someone who can walk on water, so an addon can tell you before you set out.
 
 ## 🥾 하는 일
 
@@ -30,13 +28,13 @@ Polestar finds excellent walking paths, but it is a whole guide addon of about 1
 - 동부 왕국, 칼림도어, 제프라스 섬에서 돼요.
 - 다른 애드온이 처음 길을 물을 때만 지도를 불러와요. 전투 중에는 불러오지 않아요.
 - 상대 진영 마을과 뛰어내리면 다치는 곳은 피해 가요.
-- 내 레벨을 알고 있어요. 나에게 위험한 몹은 돌아가고, 약한 몹은 그냥 지나가요.
-- 동굴이나 건물 안에서 밖으로 나가는 제일 짧은 길을 알려 줘요.
-- 물 위를 걸을 수 있을 때의 빠른 길도 찾아요. 그래서 다른 애드온이 출발하기 전에 미리 알려 줄 수 있어요.
+- **1.5부터:** 내 레벨을 알고 있어요. 나에게 위험한 몹은 돌아가고, 약한 몹은 그냥 지나가요.
+- **1.5부터:** 동굴이나 건물 안에서 밖으로 나가는 제일 짧은 길을 알려 줘요.
+- **1.5부터:** 물 위를 걸을 수 있을 때의 빠른 길도 찾아요. 그래서 다른 애드온이 출발하기 전에 미리 알려 줄 수 있어요.
 
 ## 🧩 For addon authors
 
-Add `Terrain` to your `OptionalDeps` or `Dependencies`. This is all an arrow needs:
+Add `## Dependencies: Terrain` to your `.toc`. This is all an arrow needs:
 
 ```lua
 local guide = Terrain.Guide(map, { x = x, y = y }, function(step, why)
@@ -47,22 +45,52 @@ end)
 Terrain.Cancel(guide)
 ```
 
-- `Terrain.Guide(map, to, onStep)` finds the path, follows it, and finds a new one when the player leaves it.
-- `Terrain.Find(map, from, to, done)` gives one path. The last eight are kept, and addons that ask for the same path share one search.
+- `Terrain.Guide(map, to, onStep)` leads the player there and finds a new path when they leave it.
+- `Terrain.Find(map, from, to, done)` gives one path and its length.
 - `Terrain.Nearest(map, from, places, done)` picks the place with the shortest walk.
-- `Terrain.WayOut(map, from, done)` gives the shortest walk out of a cave or a building.
+- `Terrain.WayOut(map, from, done)` gives the shortest walk out of a cave or a building. From 1.5.
 - `Terrain.Follow(points)` tells where the player is on a path and where to go next.
 - `Terrain.Floors(map, x, y)` lists the heights of the floors at one spot.
-- `Terrain.Available(map)`, `Terrain.FromMap(uiMapID, x, y)` and `Terrain.Cancel(job)` do the rest.
+- `Terrain.FromMap(uiMapID, x, y)` turns a spot on a zone map into world yards.
+- `Terrain.Available(map)` tells whether paths can be found on this continent now.
+- `Terrain.Cancel(job)` stops any of them.
 
-Places are in world yards, as `UnitPosition` gives them. `Terrain.lua` explains every function. The [source, a guide and a small example addon](https://github.com/heronoahAddons/WowAddon-Terrain) are on GitHub. Ideas and changes are welcome.
+[Guide with examples to copy, source and a small example addon](https://github.com/heronoahAddons/WowAddon-Terrain)
 
-소스와 [한국어 안내서](https://github.com/heronoahAddons/WowAddon-Terrain/blob/main/README.ko.md), 따라 만들 예제 애드온이 깃허브에 있어요. 고친 것을 보내 주셔도 좋아요.
+## 🧩 애드온을 만드는 분께
 
-## 🙏 Credits
+`.toc`에 `## Dependencies: Terrain`을 적고 위의 함수를 부르면 돼요.
 
-The path finding and the maps are a modified copy of the ones in [Polestar](https://github.com/Polestar-Guides/polestar). They were started by Cillian Berragan ([Shortest Path Forever](https://www.curseforge.com/wow/addons/shortest-path-forever)), with 3D meshes by Joey (Sefu) and maps by Leffe. The functions listed above are new. Terrain is not made or endorsed by the Polestar team. See `CREDITS.md` for the full list.
+- `Terrain.Guide`: 그곳까지 안내해요. 길에서 벗어나면 새 길을 찾아요.
+- `Terrain.Find`: 길 하나와 거리를 알려 줘요.
+- `Terrain.Nearest`: 여러 곳 가운데 걸어서 제일 가까운 곳을 골라요.
+- `Terrain.WayOut`: 동굴이나 건물에서 나가는 제일 짧은 길을 찾아요. 1.5부터 돼요.
+- `Terrain.Follow`: 길 위에서 어디쯤인지, 다음에 어디로 갈지 알려 줘요.
+- `Terrain.Floors`: 한 자리에 있는 층의 높이를 알려 줘요.
+- `Terrain.FromMap`: 지역 지도의 자리를 세계 좌표로 바꿔요.
+- `Terrain.Available`: 이 대륙에서 지금 길을 찾을 수 있는지 알려 줘요.
+- `Terrain.Cancel`: 하던 일을 멈춰요.
 
-길 찾기와 지도는 폴스타(Polestar)의 것을 고쳐 담았어요. 만들어 주신 분들께 감사드려요. 폴스타 제작진이 만들거나 보증한 애드온은 아니에요.
+[복사해서 쓰는 예제가 있는 한국어 안내서](https://github.com/heronoahAddons/WowAddon-Terrain/blob/main/README.ko.md)
 
-License: GPL-3.0-or-later
+🐞 **Found a bug or a path that makes no sense?** [Tell me here](https://github.com/heronoahAddons/feedback/issues/new/choose), or leave a comment. Say where you stood and where you wanted to go.
+
+🐞 **버그나 이상한 길을 찾았나요?** [여기에 적어 주세요](https://github.com/heronoahAddons/feedback/issues/new/choose). 댓글도 괜찮아요. 서 있던 곳과 가려던 곳을 함께 적어 주세요.
+
+## 🙏 Thank you
+
+The path finding and the maps are a modified copy of [Polestar](https://github.com/Polestar-Guides/polestar)'s. Thank you to
+
+- the **Polestar authors**, for the router and the maps, and for giving them away as free software,
+- **Cillian Berragan**, whose [Shortest Path Forever](https://www.curseforge.com/wow/addons/shortest-path-forever) the router started from,
+- **Joey (Sefu)**, for the 3D meshes of [Swiftpath](https://github.com/Sefurio/swiftpath-opensource) the maps are made from,
+- **Leffe**, whose navigation maps came before the 3D ones (his map files are not in Terrain),
+- **Mikko Mononen**, for Recast and Detour.
+
+If you want guides, quests and a finished arrow, install Polestar itself. The functions listed above are new. Terrain is not made or endorsed by the Polestar team.
+
+## 🙏 감사 인사
+
+길 찾기와 지도는 폴스타의 것을 고쳐 담았어요. 만들고 공개해 주신 폴스타 제작진, Cillian Berragan, Joey(Sefu), Leffe, Mikko Mononen께 감사드려요. 퀘스트 안내와 화살표까지 필요하면 폴스타를 설치하세요. 폴스타 제작진이 만들거나 보증한 애드온은 아니에요.
+
+License: GNU General Public License, version 3
