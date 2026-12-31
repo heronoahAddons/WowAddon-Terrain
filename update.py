@@ -220,9 +220,9 @@ def code(root):
 def callers(before, after):
     # Terrain 을 부르는 애드온도 새 판이 필요한지 말해 준다. 어디?가 읽는 길의 모양은 walks.lua 가 지킨다
     odd = sorted(n for n in before.keys() | after.keys() if before.get(n) != after.get(n))
-    if not odd: return '어디?: 고칠 것이 없습니다. 지도 자료만 바뀌었습니다.'
-    if any(n.endswith('게임 버전') for n in odd): return '어디?: 꼭 같이 업데이트해야 합니다. 게임 버전이 바뀌었습니다. 바뀐 것: ' + ', '.join(odd)
-    return '어디?: 확인해야 합니다. 코드가 바뀌었습니다: ' + ', '.join(odd)
+    if not odd: return '어디?: 고칠 것이 없습니다. 지도 자료만 바뀌었습니다.', True
+    if any(n.endswith('게임 버전') for n in odd): return '어디?: 꼭 같이 업데이트해야 합니다. 게임 버전이 바뀌었습니다. 바뀐 것: ' + ', '.join(odd), False
+    return '어디?: 확인해야 합니다. 코드가 바뀌었습니다: ' + ', '.join(odd), False
 
 
 def install():
@@ -249,11 +249,17 @@ def main():
         version = '1.0.0'
         if old:
             a, b, c = number(old['version'])
-            version = f'{a}.{b + 1}.0' if not fresh or face_mark() != old.get('api') else f'{a}.{b}.{c + 1}'
-            version = old.get('next', version)  # 다음 판 번호를 정해 두었으면 그 번호로 한 번 만든다
+            version = old.get('next', f'{a}.{b}.{c + 1}')  # 다음 판 번호를 정해 두었으면 그 번호로 한 번 만든다
         with tempfile.TemporaryDirectory() as tmp:
             src, dst = fetch(tag, tmp), os.path.join(tmp, 'new')
             build(src, dst, tag[1:], version)
+            said, same = callers(code(HERE), code(dst))
+            if not same and old and 'next' not in old:
+                # 어디?와 메이저·마이너를 늘 같이 올린다. 어디?에 영향이 없는 지도 자료만 패치로 낸다
+                version = f'{a}.{b + 1}.0'
+                shutil.rmtree(dst)
+                build(src, dst, tag[1:], version)
+                said += f'\n어디?도 {a}.{b + 1}.0 으로 같이 올려야 합니다.'
             with ThreadPoolExecutor(2) as both:
                 ours, theirs = both.submit(walks, tmp, dst, 'Terrain'), both.submit(walks, tmp, src, 'Polestar_Nav')
                 now, was_there = ours.result(), theirs.result()
@@ -264,7 +270,6 @@ def main():
                 was = old.get('walks', {}).get(n)
                 far = was and abs(int(l) - was) > MOST * was
                 print(f'  {n}: {l}야드' + (f' (전에는 {was}야드' + (', 많이 달라졌으니 게임에서 보십시오)' if far else ')') if was and was != int(l) else ''))
-            said = callers(code(HERE), code(dst))
             for new in OURS:
                 shutil.rmtree(os.path.join(HERE, new), ignore_errors=True)
                 shutil.copytree(os.path.join(dst, new), os.path.join(HERE, new))
