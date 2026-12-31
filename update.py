@@ -203,6 +203,28 @@ def walks(tmp, root, main):
 def face_mark(): return hashlib.sha256(b''.join(open(os.path.join(HERE, 'api', n), 'rb').read() for n in ('Terrain.lua', *INSIDE))).hexdigest()[:12]
 
 
+def code(root):
+    # 길을 찾는 코드와 우리 함수. 지도 자료와, 판마다 바뀌는 머리글은 뺀다
+    out = {}
+    for new in ('Terrain', 'Terrain_Core'):
+        for at, _, files in os.walk(os.path.join(root, new)):
+            for name in files:
+                if not name.endswith('.lua') or name.startswith('._') or re.fullmatch(r'(Nav\d+(_\d+)?|Region\d+(_\d+)*|Heights)\.lua', name): continue
+                text = open(os.path.join(at, name), encoding='utf-8').read()
+                out[os.path.relpath(os.path.join(at, name), root)] = text.split('CREDITS.md.\n', 1)[-1] if text.startswith('-- Modified for Terrain') else text
+        path = os.path.join(root, new, new + '.toc')
+        out[new + ' 게임 버전'] = field(open(path, encoding='utf-8').read(), 'Interface') if os.path.isfile(path) else ''
+    return out
+
+
+def callers(before, after):
+    # Terrain 을 부르는 애드온도 새 판이 필요한지 말해 준다. 어디?가 읽는 길의 모양은 walks.lua 가 지킨다
+    odd = sorted(n for n in before.keys() | after.keys() if before.get(n) != after.get(n))
+    if not odd: return '어디?: 고칠 것이 없습니다. 지도 자료만 바뀌었습니다.'
+    if any(n.endswith('게임 버전') for n in odd): return '어디?: 꼭 같이 업데이트해야 합니다. 게임 버전이 바뀌었습니다. 바뀐 것: ' + ', '.join(odd)
+    return '어디?: 확인해야 합니다. 코드가 바뀌었습니다: ' + ', '.join(odd)
+
+
 def install():
     # pgrep -f 는 이 글자가 든 다른 셸도 게임으로 잡는다. 실제 프로그램 이름만 본다
     names = subprocess.run(['ps', '-axo', 'comm='], capture_output=True, text=True, check=True).stdout.split('\n')
@@ -241,12 +263,13 @@ def main():
                 was = old.get('walks', {}).get(n)
                 far = was and abs(int(l) - was) > MOST * was
                 print(f'  {n}: {l}야드' + (f' (전에는 {was}야드' + (', 많이 달라졌으니 게임에서 보십시오)' if far else ')') if was and was != int(l) else ''))
+            said = callers(code(HERE), code(dst))
             for new in OURS:
                 shutil.rmtree(os.path.join(HERE, new), ignore_errors=True)
                 shutil.copytree(os.path.join(dst, new), os.path.join(HERE, new))
         json.dump({'version': version, 'source': tag[1:], 'api': face_mark(), 'day': TODAY, 'walks': {n: int(l) for n, (l, _) in now.items()}},
                   open(STATE, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-        print(f'Terrain {version} 을 만들었습니다.')
+        print(f'Terrain {version} 을 만들었습니다.\n{said}')
     if '--install' in sys.argv: install()
 
 

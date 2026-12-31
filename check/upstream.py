@@ -38,10 +38,13 @@ def files(tag):
     return out or sys.exit(f'{tag} 에 길 찾기 폴더가 없습니다. 폴스타의 폴더 이름이 바뀌었는지 봐야 합니다.')
 
 
+MAP = re.compile(r'/(Nav\d+(_\d+)?|Region\d+(_\d+)*)\.lua$')  # 지도 자료. 나머지는 길을 찾는 코드다
+
+
 def part(name):
     if name.startswith('Polestar_Nav_EK/'): return '동부 왕국 지도'
     if name.startswith('Polestar_Nav_Kalimdor/'): return '칼림도어 지도'
-    return '길 찾기 코드와 공용 자료' if name.startswith('Polestar_Nav/') else '새 폴더 ' + name.split('/')[0]
+    return ('제프라스 섬과 공용 지도' if MAP.search(name) else '길 찾기 코드') if name.startswith('Polestar_Nav/') else '새 폴더 ' + name.split('/')[0]
 
 
 def compare(old, new):
@@ -59,4 +62,6 @@ if not parts: sys.exit(print(f'그대로: 폴스타 {new[1:]} 이 나왔지만 �
 print(f'바뀜: 폴스타 {new[1:]} (지형 엔진이 쓰는 판은 {old[1:]})')
 for p, rows in sorted(parts.items()):
     print(f'- {p}: 파일 {len(rows)}개 ({", ".join(n.split("/", 1)[1] + " " + how for n, how in rows[:5])}{" …" if len(rows) > 5 else ""})')
+print('어디?: ' + ('확인 필요. 길을 찾는 코드가 바뀌어 어디?가 받는 길의 모양이 달라졌을 수 있습니다.' if any(not MAP.search(n) for rows in parts.values() for n, _ in rows)
+                  else '그대로 써도 됩니다. 지도 자료만 바뀌었습니다.'))
 print(f'폴스타가 적은 바뀐 점: https://github.com/{REPO}/releases/tag/{new}')

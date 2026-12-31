@@ -169,6 +169,7 @@ left = left + 1; P.Nearest(1, a, places, function(i) left = left - 1; assert(i =
 wait(function() return left == 0 end); assert(not bad, 'at once: ' .. tostring(bad))
 
 -- a player walks each path to its end, lifts too: the way left only shrinks, and every lift is passed
+local rides, swims = 0, 0
 local function stroll(name, map, from, to)
   local pts, yards = get(map, from, to)
   local len = 0; for i = 2, #pts do len = len + ((pts[i].x - pts[i - 1].x) ^ 2 + (pts[i].y - pts[i - 1].y) ^ 2) ^ .5 end
@@ -188,6 +189,8 @@ local function stroll(name, map, from, to)
   for i = 2, #pts do
     local p, q = pts[i - 1], pts[i]
     if q.rideFrom or q.cls == 4 and p.z - q.z > 4 then want = want + 1 end
+    if q.rideFrom and type(q.boarding) == 'table' and tonumber(q.boarding.ride) then rides = rides + 1 end
+    if q.cls == 2 and q.water then swims = swims + 1 end
     if q.rideFrom then for _ = 1, 80 do at(p.x, p.y) end end
     local len = ((q.x - p.x) ^ 2 + (q.y - p.y) ^ 2) ^ .5
     for k = 1, math.max(1, math.ceil(len)) do local f = k / math.max(1, math.ceil(len)); at(p.x + (q.x - p.x) * f, p.y + (q.y - p.y) * f) end
@@ -197,6 +200,8 @@ local function stroll(name, map, from, to)
   assert(last < 3 and most < 12 and hops == want, name .. ': lost the path')
 end
 for _, w in ipairs(WALKS) do stroll(w[1], w[2], { x = w[3][1], y = w[3][2] }, { x = w[4][1], y = w[4][2], z = w[4][3], reach = w[4][3] and 10 }) end
+say('  rides %d, swims %d', rides, swims)
+assert(rides >= 2 and swims >= 1, '어디?가 읽는 길의 모양이 바뀌었습니다 (rideFrom, boarding.ride, cls, water). 어디?도 고쳐야 합니다')
 
 -- opts.water: the walk over water is quicker, its shores are where the map has them, and Follow counts down to them
 local function over(map, a, b, opts) local r; P.Find(map, a, b, function(p, y, w) r = { p, y, w } end, opts)
