@@ -4,6 +4,7 @@
   python3 update.py             look for a new release; if there is one, fetch it, convert it, check it
   python3 update.py --look      only say whether there is a new release
   python3 update.py --force     convert the newest release again even when Terrain already has it
+  python3 update.py --minor     with one of the others: a new minor version, for changes that addons calling Terrain must follow
   python3 update.py --install   the same as the first, then copy Terrain into the game (the game must be closed)
 
 The Terrain folder itself (api/Terrain.lua) is ours; the other three are converted: only global names, folder names and
@@ -220,9 +221,9 @@ def code(root):
 def callers(before, after):
     # Terrain 을 부르는 애드온도 새 판이 필요한지 말해 준다. 어디?가 읽는 길의 모양은 walks.lua 가 지킨다
     odd = sorted(n for n in before.keys() | after.keys() if before.get(n) != after.get(n))
-    if not odd: return '어디?: 고칠 것이 없습니다. 지도 자료만 바뀌었습니다.', True
-    if any(n.endswith('게임 버전') for n in odd): return '어디?: 꼭 같이 업데이트해야 합니다. 게임 버전이 바뀌었습니다. 바뀐 것: ' + ', '.join(odd), False
-    return '어디?: 확인해야 합니다. 코드가 바뀌었습니다: ' + ', '.join(odd), False
+    if not odd: return '어디?: 고칠 것이 없습니다. 지도 자료만 바뀌었습니다.'
+    if any(n.endswith('게임 버전') for n in odd): return '어디?: 확인해야 합니다. 게임 버전이 바뀌었습니다. 바뀐 것: ' + ', '.join(odd)
+    return '어디?: 확인해야 합니다. 코드가 바뀌었습니다: ' + ', '.join(odd)
 
 
 def install():
@@ -249,17 +250,12 @@ def main():
         version = '1.0.0'
         if old:
             a, b, c = number(old['version'])
-            version = old.get('next', f'{a}.{b}.{c + 1}')  # 다음 판 번호를 정해 두었으면 그 번호로 한 번 만든다
+            # 어디?에 영향이 없으면 패치. --minor 는 어디?도 같은 번호로 함께 낼 때만 쓴다. next 는 정해 둔 번호를 한 번 쓴다
+            version = old.get('next') or (f'{a}.{b + 1}.0' if '--minor' in sys.argv else f'{a}.{b}.{c + 1}')
         with tempfile.TemporaryDirectory() as tmp:
             src, dst = fetch(tag, tmp), os.path.join(tmp, 'new')
             build(src, dst, tag[1:], version)
-            said, same = callers(code(HERE), code(dst))
-            if not same and old and 'next' not in old:
-                # 어디?와 메이저·마이너를 늘 같이 올린다. 어디?에 영향이 없는 지도 자료만 패치로 낸다
-                version = f'{a}.{b + 1}.0'
-                shutil.rmtree(dst)
-                build(src, dst, tag[1:], version)
-                said += f'\n어디?도 {a}.{b + 1}.0 으로 같이 올려야 합니다.'
+            said = callers(code(HERE), code(dst))
             with ThreadPoolExecutor(2) as both:
                 ours, theirs = both.submit(walks, tmp, dst, 'Terrain'), both.submit(walks, tmp, src, 'Polestar_Nav')
                 now, was_there = ours.result(), theirs.result()
