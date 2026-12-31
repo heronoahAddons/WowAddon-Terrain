@@ -6,6 +6,8 @@
 
 Your addon knows where the player should go. Terrain tells it how to walk there: around mountains, over bridges, through cave mouths, up stairs and lifts. No other addon is needed, and it draws nothing by itself. What you show is up to you.
 
+**Why it exists.** Polestar finds excellent walking paths, but it is a whole guide addon: about 165 MB installed (0.5.1). Terrain is for people who only want the paths. It takes about 32 MB, and reads only the continent you are on, when a path is first needed.
+
 ## Start here
 
 1. Install Terrain and add `## Dependencies: Terrain` to your `.toc`. Use `OptionalDeps` if you can do without it.

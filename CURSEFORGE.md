@@ -8,6 +8,12 @@ For **World of Warcraft: Forever**. You only need this if another addon asks for
 
 🐞 **버그나 이상한 길을 찾았나요?** [여기에 적어 주세요](https://github.com/heronoahAddons/feedback/issues/new/choose). 댓글도 괜찮아요. 서 있던 곳과 가려던 곳을 함께 적어 주세요.
 
+## 🪶 Why
+
+Polestar finds excellent walking paths, but it is a whole guide addon of about 165 MB. Terrain is for people who only want the paths: about 32 MB, and it reads only the continent you are on.
+
+폴스타는 길을 아주 잘 찾지만 퀘스트 안내까지 담은 약 165MB의 큰 애드온이에요. 길만 필요한 사람을 위해 지형과 길 찾기만 약 32MB로 가볍게 떼어 냈어요. 지금 있는 대륙만 읽어요.
+
 ## 🥾 What it does
 
 - Finds a path you can really walk: around mountains, over bridges, through cave mouths, up stairs and lifts.
