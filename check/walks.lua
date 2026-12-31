@@ -1,0 +1,208 @@
+-- walks.lua <temp folder holding inflate.py> <folder of the addons> <main addon>: finds six walks on the three continents
+local S, ROOT, MAIN = arg[1], arg[2], arg[3]
+local D = ROOT .. '/' .. MAIN .. '/'
+unpack = table.unpack; loadstring = load; math.pow = function(a, b) return a ^ b end; table.getn = function(t) return #t end
+math.atan2 = math.atan; math.mod = math.fmod
+wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
+local t0 = os.clock(); GetTime = os.clock; debugprofilestop = function() return (os.clock() - t0) * 1000 end; GetTimePreciseSec = os.clock
+local function i(x) return math.floor(x) & 0xffffffff end
+bit = { band = function(a, ...) a = i(a); for _, b in ipairs { ... } do a = a & i(b) end return a end, bor = function(a, ...) a = i(a); for _, b in ipairs { ... } do a = a | i(b) end return a end, bxor = function(a, b) return i(a) ~ i(b) end,
+  lshift = function(a, n) return (i(a) << i(n)) & 0xffffffff end, rshift = function(a, n) return i(a) >> i(n) end, arshift = function(a, n) return i(a) >> i(n) end, bnot = function(a) return ~i(a) & 0xffffffff end }
+Enum = { CompressionMethod = { Deflate = 0, Zlib = 1, Gzip = 2 } }
+os.execute('mkfifo ' .. S .. '/in ' .. S .. '/ack 2>/dev/null')
+os.execute('cd ' .. S .. ' && (python3 -u inflate.py out < in > ack) > /dev/null 2>&1 &')
+local w = io.open(S .. '/in', 'wb'); local a = io.open(S .. '/ack', 'r')
+local B = {}; for k = 0, 63 do B[('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'):byte(k + 1)] = k end
+C_EncodingUtil = { DecodeBase64 = function(s) local o, n, b = {}, 0, 0 for k = 1, #s do local v = B[s:byte(k)] if v then n = n << 6 | v; b = b + 6; if b >= 8 then b = b - 8; o[#o + 1] = string.char(n >> b & 255); n = n & ((1 << b) - 1) end end end return table.concat(o) end,
+  DecompressString = function(s, m) w:write(string.pack('<I4B', #s, m == 0 and 1 or 0), s); w:flush(); local n = a:read('l'); local f = io.open(S .. '/out', 'rb'); local r = f:read('a'); f:close(); return r end }
+local frames = {}
+CreateFrame = function()
+  local f = setmetatable({ shown = true, s = {} }, { __index = function() return function() end end })
+  f.Show = function(self) self.shown = true end
+  f.Hide = function(self) self.shown = false end
+  f.SetScript = function(self, what, fn) self.s[what] = fn end
+  frames[#frames + 1] = f
+  return f
+end
+UnitFactionGroup = function() return 'Horde' end; geterrorhandler = function() return error end
+InCombatLockdown = function() return false end; UnitOnTaxi = InCombatLockdown; issecretvalue = InCombatLockdown
+C_AddOns = { LoadAddOn = function(n) return LOAD(n) end, DoesAddOnExist = function() return true end, IsAddOnLoaded = function() return false end }; 
+local timers, sleeping = {}, {}
+C_Timer = { After = function(t, fn) timers[#timers + 1] = { at = GetTime() + t, fn = fn } end,
+  NewTicker = function(_, fn) local t = { fn = fn }; t.Cancel = function() t.off = true end; sleeping[#sleeping + 1] = t; return t end }
+local ME = {}
+local function pump()
+  for i = 1, #frames do local f = frames[i]; if f.shown and f.s.OnUpdate then f.s.OnUpdate(f, 0.016) end end
+  local due = timers; timers = {}
+  for _, t in ipairs(due) do if t.at <= GetTime() then t.fn() else timers[#timers + 1] = t end end
+end
+UnitPosition = function() return ME.x, ME.y, 0, ME.map end
+
+-- The addon's code comes from the internet, so it runs without files, processes or the module loader.
+local BOX = {}
+-- In the game (Lua 5.1) there is no running coroutine outside of one; here there is, and the router would yield where it cannot.
+local inside = setmetatable({ running = function() local c, main = coroutine.running(); if not main then return c end end }, { __index = coroutine })
+for _, k in ipairs { 'assert', 'error', 'ipairs', 'next', 'pairs', 'pcall', 'xpcall', 'print', 'rawequal', 'rawget', 'rawlen', 'rawset', 'select', 'setmetatable',
+  'getmetatable', 'tonumber', 'tostring', 'type', 'unpack', 'wipe', 'math', 'table', 'string', 'coroutine', 'bit', 'GetTime', 'debugprofilestop', 'GetTimePreciseSec',
+  'Enum', 'C_EncodingUtil', 'CreateFrame', 'InCombatLockdown', 'UnitOnTaxi', 'issecretvalue', 'C_AddOns', 'C_Timer', 'UnitFactionGroup', 'geterrorhandler', 'UnitPosition' } do BOX[k] = _G[k] end
+BOX._G = BOX; BOX.coroutine = inside
+local seen = {}
+local function run(dir, f, name, ns) local h = assert(io.open(dir .. f, 'rb')); local s = h:read('a'); h:close(); assert(load(s, '@' .. f, 't', BOX))(name, ns) end
+function LOAD(name)
+  if seen[name] then return true end
+  seen[name] = true
+  local dir, ns = ROOT .. '/' .. name .. '/', {}
+  local xml = io.open(dir .. 'Nav/Nav.xml')
+  if xml then for l in xml:lines() do local f = l:match('file="([^"]+)"'); if f then run(dir, 'Nav/' .. f, name, ns) end end end
+  for l in io.lines(dir .. name .. '.toc') do l = l:gsub('\r', ''):gsub('\\', '/'); if l:match('^[%w_]+/?.*%.lua$') then run(dir, l, name, ns) end end
+  return true
+end
+LOAD(MAIN)
+-- Terrain is asked the way another addon would ask it, with no options; the original with the options Terrain stands for.
+local ours = MAIN == 'Terrain'
+local P = assert(ours and BOX.Terrain or BOX.Polestar_NavEngine, 'no engine')
+if ours then
+  assert(not BOX.Terrain_NavEngine and not P.Available(99) and not BOX.Terrain_NavEngine, 'loads too early')
+end
+local OPTS = not ours and { waterWalking = false, walkLevel = 0, priceTerrain = true, profile = 'Horde', style = 'safest' } or nil
+local WALKS = {
+  { 'Razor Hill - Orgrimmar', 1, { 315, -4692 }, { 1629, -4373 } }, { 'Crossroads - Ratchet', 1, { -441, -2596 }, { -956, -3754 } },
+  { 'Thunder Bluff - Bloodhoof', 1, { -1277, 122 }, { -2321, -378 } }, { 'Brill - Undercity', 0, { 2269, 244 }, { 1586, 239, -52 } },
+  { 'Goldshire - Stormwind', 0, { -9464, 62 }, { -8833, 628 } }, { 'Senndal treehouse', 2991, { 4055.2, 1823 }, { 4062.5, 1801.5, 1020.2 } } }
+for _, w in ipairs(WALKS) do
+  local name, map, a, b = w[1], w[2], w[3], w[4]
+  local ended, pts, why
+  local ok, err = pcall(function()
+    assert(P.Available(map), 'no map')
+    P.Find(map, { x = a[1], y = a[2] }, { x = b[1], y = b[2], z = b[3], reach = b[3] and 10 }, function(p, w) ended, pts, why = true, p, w end, OPTS)
+    for _ = 1, 100000 do if ended then break end pump() end
+    if ours and pts then
+      local e = pts[#pts]
+      assert(why and why > 0, 'no yards')
+      local near = false
+      for _, z in ipairs(P.Floors(map, e.x, e.y)) do near = near or math.abs(z - e.z) < 2 end
+      if not near then io.stderr:write(name, ': floor not listed\n') end
+    end
+  end)
+  if not ok then pts, why = nil, err end
+  if not ok or not pts then print(('%s\tnone\t%s %s'):format(name, tostring(pts), tostring(why))) else
+    local len, sum = 0, 0
+    for i = 1, #pts do local p, q = pts[i], pts[i + 1]; sum = (sum * 31 + math.floor(p.x * 10) + math.floor(p.y * 10) * 7 + math.floor((p.z or 0) * 10) * 13) % 1000000007
+      if q then len = len + ((q.x - p.x) ^ 2 + (q.y - p.y) ^ 2) ^ .5 end end
+    print(('%s\t%.0f\t%d-%d'):format(name, len, #pts, sum))
+  end
+end
+if not ours then return end
+
+-- The functions the original does not have. Anything wrong here stops update.py.
+local function say(...) io.stderr:write(string.format(...), '\n') end
+local function wait(done) for _ = 1, 200000 do if done() then return end pump() end error('never answered') end
+local E = BOX.Terrain_NavEngine
+local searches, find = 0, E.Find
+E.Find = function(...) searches = searches + 1; return find(...) end
+local function get(map, a, b, opts) local r; P.Find(map, a, b, function(p, y) r = { p, y } end, opts); assert(not r, 'answered inside the call'); wait(function() return r end); return r[1], r[2] end
+
+-- one search for the same question asked twice at once, asked again, and asked from a step away
+local a, b = { x = -441, y = -2596 }, { x = -1200, y = -3100 }
+local got, gone = {}, false
+local t = os.clock()
+for i = 1, 2 do P.Find(1, a, b, function(p) got[i] = p end) end
+P.Cancel(P.Find(1, a, b, function() gone = true end))
+wait(function() return got[1] and got[2] end)
+local first = os.clock() - t
+assert(got[1] == got[2] and searches == 1 and not gone, 'not shared')
+t = os.clock()
+assert(get(1, { x = -440, y = -2595 }, b) == got[1] and searches == 1, 'not kept')
+say('same path again: %.1f ms, first time %.1f ms', (os.clock() - t) * 1000, first * 1000)
+get(1, { x = -400, y = -2596 }, b); assert(searches == 2, 'far start reused')
+get(1, a, b, { drops = true }); assert(searches == 3, 'other choices reused')
+-- the last one to cancel stops the search, and the next question starts a new one
+P.Cancel(P.Find(1, a, { x = -900, y = -3700 }, function() gone = true end)); for _ = 1, 50 do pump() end
+assert(not gone and searches == 4, 'cancel'); assert(get(1, a, { x = -900, y = -3700 }) and searches == 5, 'after cancel')
+local r; P.Find(99, a, b, function(p, why) r = { p, why } end); wait(function() return r end); assert(r[1] == nil and r[2] == 'nodata')
+
+-- Nearest picks what one Find for each place would pick, with few and with many places
+local places = { { x = -956, y = -3754 }, { x = -1200, y = -3100 }, { x = 315, y = -4692 }, { x = -600, y = -2700 }, { x = 99999, y = 99999 } }
+local spots, seed = {}, 7
+local function rnd(k) seed = (seed * 1103515245 + 12345) % 2147483648; return seed % k end
+local right, cases, slow, quick = 0, 0, 0, 0
+local function pick(from, list)
+  local n; local t = os.clock(); P.Nearest(1, from, list, function(i, y, p) n = { i, y, p } end); wait(function() return n end); quick = quick + os.clock() - t
+  local best, bestY; t = os.clock()
+  for i, g in ipairs(list) do local p, y = get(1, { x = from.x, y = from.y + 0.01 }, g); if p and (not bestY or y < bestY) then best, bestY = i, y end end
+  slow = slow + os.clock() - t
+  cases = cases + 1
+  if n[1] == best or best and n[1] and n[2] < bestY * 1.02 + 5 then right = right + 1 else say('  missed: %s %s, best %s %s', tostring(n[1]), tostring(n[2]), tostring(best), tostring(bestY)) end
+  if n[1] then assert(#n[3] > 1 and math.abs(n[3][#n[3]].x - list[n[1]].x) < 15, 'path to another place') end
+end
+pick(a, places)
+for _ = 1, 25 do
+  local from, list = { x = -900 + rnd(1700), y = -4700 + rnd(2200) }, {}
+  for i = 1, 12 do list[i] = { x = from.x - 700 + rnd(1400), y = from.y - 700 + rnd(1400) } end
+  pick(from, list)
+end
+say('nearest: %d of %d right, %.0f ms each, one Find for each place %.0f ms', right, cases, quick / cases * 1000, slow / cases * 1000)
+assert(right >= cases * 0.95, 'Nearest picks wrong')
+
+-- many questions at once, one of them called off while it runs and one while it waits: every other one is answered
+local left, bad = 0, nil
+local function ask(x, y, off)
+  local j = P.Find(1, a, { x = x, y = y }, function(p, why) assert(not off, 'called off'); left = left - 1; if not p then bad = why end end)
+  if off then P.Cancel(j) else left = left + 1 end
+end
+ask(-450, -2900, true); ask(1629, -4373); ask(-300, -1800); ask(-2321, -378, true); ask(-1277, 122); ask(-600, -2750)
+left = left + 1; P.Nearest(1, a, places, function(i) left = left - 1; assert(i == 4) end)
+wait(function() return left == 0 end); assert(not bad, 'at once: ' .. tostring(bad))
+
+-- a player walks each path to its end, lifts too: the way left only shrinks, and every lift is passed
+local function stroll(name, map, from, to)
+  local pts, yards = get(map, from, to)
+  local len = 0; for i = 2, #pts do len = len + ((pts[i].x - pts[i - 1].x) ^ 2 + (pts[i].y - pts[i - 1].y) ^ 2) ^ .5 end
+  assert(math.abs(len - yards) < 0.01, 'yards')
+  local where, hops, last, most, lifts = P.Follow(pts), 0, 1e9, 0, nil
+  local clock = 0; local real = BOX.GetTime
+  BOX.GetTime = function() return clock end
+  local calls, spent = 0, 0
+  local function at(x, y)
+    clock = clock + 0.15
+    local c = os.clock(); local s = where(x, y); spent, calls = spent + os.clock() - c, calls + 1
+    if s.hop ~= lifts then if lifts then hops = hops + 1 end lifts = s.hop end
+    most = math.max(most, s.off); assert(s.left <= last + 8, name .. ': went back ' .. s.left .. ' after ' .. last); last = s.left
+    return s
+  end
+  local want = 0
+  for i = 2, #pts do
+    local p, q = pts[i - 1], pts[i]
+    if q.rideFrom or q.cls == 4 and p.z - q.z > 4 then want = want + 1 end
+    if q.rideFrom then for _ = 1, 80 do at(p.x, p.y) end end
+    local len = ((q.x - p.x) ^ 2 + (q.y - p.y) ^ 2) ^ .5
+    for k = 1, math.max(1, math.ceil(len)) do local f = k / math.max(1, math.ceil(len)); at(p.x + (q.x - p.x) * f, p.y + (q.y - p.y) * f) end
+  end
+  BOX.GetTime = real
+  say('  %s: %d points, %.0f yards, %d of %d lifts and drops passed, at the end %.1f left, off at most %.1f, %.4f ms a look', name, #pts, yards, hops, want, last, most, spent / calls * 1000)
+  assert(last < 3 and most < 12 and hops == want, name .. ': lost the path')
+end
+for _, w in ipairs(WALKS) do stroll(w[1], w[2], { x = w[3][1], y = w[3][2] }, { x = w[4][1], y = w[4][2], z = w[4][3], reach = w[4][3] and 10 }) end
+
+-- Guide: finds, leads, finds again after the player leaves the path, says so on another continent, and stops
+searches = 0
+ME.x, ME.y, ME.map = -441, -2596, 1
+local clock, step, why, count = 0, nil, nil, 0
+BOX.GetTime = function() return clock end
+local g = P.Guide(1, { x = -1200, y = -3100 }, function(s, w) step, why, count = s, w, count + 1 end)
+local tick = sleeping[#sleeping]
+local function go(k) for _ = 1, k do clock = clock + 0.1; if not tick.off then tick.fn() end for _ = 1, 400 do pump() end end end
+tick.fn(); assert(why == 'finding', 'no word while finding')
+for _ = 1, 200 do if step then break end go(1) end
+assert(step and step.left > 500, 'no path')
+for _ = 1, 3000 do
+  local dx, dy = step.x - ME.x, step.y - ME.y; local d = (dx * dx + dy * dy) ^ .5
+  if step.left < 3 then break end
+  ME.x, ME.y = ME.x + dx / d * math.min(d, 2), ME.y + dy / d * math.min(d, 2); clock = clock + 0.1; tick.fn(); pump()
+end
+assert(step.left < 3, 'did not arrive: ' .. step.left)
+ME.x, ME.y = -900, -2900; go(60); assert(step and step.off < 25, 'no new path')
+ME.map = 0; go(1); assert(not step and why == 'otherplace')
+ME.map = 1; go(2); assert(step, 'did not come back')
+P.Cancel(g); local c = count; go(5); assert(count == c and tick.off, 'still going')
+say('guide: led all the way, %d searches', searches)

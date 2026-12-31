@@ -1,0 +1,44 @@
+## Interface: 16001
+## Title: Terrain - Kalimdor
+## Title-koKR: 지형 엔진 - 칼림도어
+## Category: Jogak
+## Category-koKR: 조각
+## Notes: Part of Terrain. Loads only when a path is needed.
+## Notes-koKR: 지형 엔진의 일부예요. 길을 찾을 때만 불러와요.
+## Author: heronoah2nd (original authors: CREDITS.md)
+## Version: 1.3.3
+## IconTexture: Interface\AddOns\Terrain\icon
+## Group: Terrain
+## LoadOnDemand: 1
+## Dependencies: Terrain_Core
+## X-License: GPL-3.0-or-later
+
+Nav1_1.lua
+Nav1_2.lua
+Nav1_3.lua
+Nav1_4.lua
+Nav1_5.lua
+Nav1_6.lua
+Nav1_7.lua
+Nav1_8.lua
+Nav1_9.lua
+Nav1_10.lua
+Nav1_11.lua
+Nav1_12.lua
+Nav1_13.lua
+Nav1_14.lua
+Nav1_15.lua
+Nav1_16.lua
+Nav1_17.lua
+Nav1_18.lua
+Nav1_19.lua
+Nav1_20.lua
+Nav1_21.lua
+Nav1_22.lua
+Nav1_23.lua
+Nav1_24.lua
+Nav1_25.lua
+Nav1_26.lua
+Nav1_27.lua
+Nav1_28.lua
+Nav1_29.lua

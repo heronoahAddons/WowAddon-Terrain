@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: Terrain Example
+## Title-koKR: 지형 엔진 예제
+## Notes: Put a pin on the map and type /walk.
+## Notes-koKR: 지도에 핀을 찍고 /walk 를 입력해 보세요.
+## Version: 1.0.0
+## Dependencies: Terrain
+## X-License: GPL-3.0-or-later
+
+TerrainExample.lua

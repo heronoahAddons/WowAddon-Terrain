@@ -1,0 +1,70 @@
+name: CurseForge 업로드
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 올릴 릴리즈 태그 (예 v1.0.0)
+        required: true
+      check:
+        description: 올리지 않고 키와 게임 버전만 점검
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      CF_PROJECT: '1913228'
+      CHECK: ${{ inputs.check }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: 압축
+        run: |
+          test -n "$CF_API_KEY" || { echo '::error::CF_API_KEY 비밀값이 없습니다'; exit 1; }
+          test -n "$CF_PROJECT" || { echo '::error::커스포지 프로젝트 번호가 비어 있습니다'; exit 1; }
+          folders="Terrain Terrain_Core Terrain_EK Terrain_Kalimdor"
+          for folder in $folders; do
+            version=$(sed -n 's/^## Version: *//p' "$folder/$folder.toc" | tr -d '\r')
+            test "v$version" = "$TAG" || { echo "::error::$folder 버전 $version 과 태그 $TAG 가 다릅니다"; exit 1; }
+            # GPL 이라 폴더마다 라이선스와 만든 사람들을 함께 담는다
+            test -s "$folder/LICENSE" && test -s "$folder/CREDITS.md" || { echo "::error::$folder 에 LICENSE 나 CREDITS.md 가 없습니다"; exit 1; }
+          done
+          mkdir -p out
+          zip -qr "out/Terrain-$version.zip" $folders -x '*/._*' '*/.DS_Store'
+          echo "ZIP=out/Terrain-$version.zip" >> "$GITHUB_ENV"
+
+      - name: 업로드
+        run: |
+          # toc 의 16001 은 커스포지에서 1.60.1 이다.
+          number=$(sed -n 's/^## Interface: *//p' Terrain/Terrain.toc | tr -d '\r')
+          game="$((number / 10000)).$((number / 100 % 100)).$((number % 100))"
+          ids=$(curl -fsS -H "X-Api-Token: $CF_API_KEY" https://wow.curseforge.com/api/game/versions \
+            | jq -c --arg name "$game" '[.[] | select(.name == $name) | .id]')
+          test "$ids" != '[]' || { echo "::error::커스포지에 게임 버전 $game 이 없습니다"; exit 1; }
+          release=$(gh release view "$TAG" --json body,isPrerelease)
+          metadata=$(jq -nc --argjson release "$release" --argjson ids "$ids" --arg tag "$TAG" '{
+            changelog: ($release.body // ""),
+            changelogType: "markdown",
+            displayName: ("Terrain " + ($tag | ltrimstr("v"))),
+            gameVersions: $ids,
+            releaseType: (if $release.isPrerelease then "alpha" else "release" end)
+          }')
+          if [ "$CHECK" = true ]; then
+            echo "점검 통과. 올리지 않고 끝냅니다: $metadata"
+            exit 0
+          fi
+          curl --fail-with-body -sS -H "X-Api-Token: $CF_API_KEY" \
+            --form-string "metadata=$metadata" -F "file=@$ZIP" \
+            "https://wow.curseforge.com/api/projects/$CF_PROJECT/upload-file"

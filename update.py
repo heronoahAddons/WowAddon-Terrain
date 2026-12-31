@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Brings Terrain up to date with the newest release of the router and maps it is made from (GPL-3.0-or-later).
+
+  python3 update.py             look for a new release; if there is one, fetch it, convert it, check it
+  python3 update.py --look      only say whether there is a new release
+  python3 update.py --force     convert the newest release again even when Terrain already has it
+  python3 update.py --install   the same as the first, then copy Terrain into the game (the game must be closed)
+
+The Terrain folder itself (api/Terrain.lua) is ours; the other three are converted: only global names, folder names and
+.toc files are changed. When anything looks different from what this script knows
+(new folders, unknown names, a walk that is no longer found) it stops and the Terrain folders stay as they were.
+"""
+from concurrent.futures import ThreadPoolExecutor
+import datetime, hashlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+AO = os.path.abspath(os.path.join(HERE, '../../../_forever_/Interface/AddOns'))
+REPO, STATE = 'Polestar-Guides/polestar', os.path.join(HERE, 'version.json')
+SITE, TODAY = 'https://github.com/' + REPO, datetime.date.today().isoformat()
+FOLDERS = [('Polestar_Nav', 'Terrain_Core', 'Router', '길 찾기'),
+           ('Polestar_Nav_EK', 'Terrain_EK', 'Eastern Kingdoms', '동부 왕국'),
+           ('Polestar_Nav_Kalimdor', 'Terrain_Kalimdor', 'Kalimdor', '칼림도어')]
+OURS = ['Terrain'] + [f[1] for f in FOLDERS]
+NAMES = {b'PolestarPathData': b'TerrainPathData', b'PolestarNavChokepoints': b'TerrainNavChokepoints',
+         b'Polestar_NavEngine': b'Terrain_NavEngine', b'Polestar_NavBackend': b'Terrain_NavBackend',
+         b'Polestar_NavCosts': b'Terrain_NavCosts',
+         b'"Polestar_Nav/PathJobs"': b'"Terrain/PathJobs"',
+         b'"Polestar_Nav_EK"': b'"Terrain_EK"', b'"Polestar_Nav_Kalimdor"': b'"Terrain_Kalimdor"'}
+FIND = re.compile(b'|'.join(re.escape(k) + (b'' if k.endswith(b'"') else rb'\b') for k in NAMES))
+HOST = re.compile(rb'^([^\n-]*(?:-(?!-)[^\n-]*)*?)\bPolestar\b(?=\.| and\b|$)', re.M)  # the original addon itself, outside comments
+LEFT = re.compile(rb'\bPolestar\b|\bPolestar_\w+|\bPolestar[A-Z]\w*')
+MOST = 0.15  # a walk whose length changed by more than this share is worth a look
+NOTICE = ('-- Modified for Terrain on {}: global and folder names changed, nothing else. From Polestar {} ({}).\n'
+          '-- GPL-3.0-or-later. See LICENSE and CREDITS.md.\n')
+CREDIT = '''# Where Terrain comes from
+
+Terrain is a modified copy of the walking router and walking maps of **Polestar {source}** ({site},
+folders `Polestar_Nav`, `Polestar_Nav_EK` and `Polestar_Nav_Kalimdor`), made on {day}.
+It is not made or endorsed by the Polestar authors.
+
+New: the `Terrain` folder (Terrain.lua), the functions other addons call.
+Its functions follow a path, lead a player, pick the nearest of many places and share one search between addons; the original leaves that to its caller.
+Changed: the global names, the folder names, the .toc files and this note. Left out: PACK.json. The code and the maps are otherwise as they
+were released. `update.py` in Terrain's source does the whole conversion.
+
+- Router: started from Shortest Path Forever, Copyright (C) 2026 Cillian Berragan; changes by the Polestar authors
+- 3D navigation meshes: Swiftpath, Copyright (C) 2026 Joey (Sefu)
+- Navigation maps: Leffe
+
+All of it is under the GNU General Public License, version 3 or later (`LICENSE`). The original credits follow.
+
+---
+
+'''
+
+
+def stop(why): sys.exit(f'멈췄습니다: {why}\nTerrain 은 그대로입니다.')
+def field(text, name):
+    m = re.search(rf'^## {name}: *(.+?)\s*$', text, re.M)
+    return m.group(1) if m else stop(f'.toc 에 {name} 이 없습니다.')
+def number(v): return tuple(int(n) for n in re.findall(r'\d+', v))
+
+
+def newest():
+    r = subprocess.run(['gh', 'release', 'list', '-R', REPO, '-L', '40', '--exclude-drafts', '--exclude-pre-releases', '--json', 'tagName'], capture_output=True, text=True)
+    if r.returncode: stop('깃허브를 읽지 못했습니다. ' + r.stderr.strip())
+    tags = [t['tagName'] for t in json.loads(r.stdout) if re.fullmatch(r'v\d+(\.\d+)+', t['tagName'])]
+    return max(tags, key=number) if tags else stop('정식 버전을 찾지 못했습니다.')
+
+
+def fetch(tag, to):
+    r = subprocess.run(['gh', 'release', 'view', tag, '-R', REPO, '--json', 'assets'], capture_output=True, text=True, check=True)
+    name = f'Polestar-{tag[1:]}.zip'
+    asset = next((a for a in json.loads(r.stdout)['assets'] if a['name'] == name), None)
+    if not asset: stop(f'{tag} 에 {name} 이 없습니다.')
+    print(f'받는 중: {name} {asset["size"] / 1e6:.0f}MB')
+    subprocess.run(['gh', 'release', 'download', tag, '-R', REPO, '-p', name, '-D', to], check=True)
+    path = os.path.join(to, name)
+    if not asset.get('digest') or 'sha256:' + hashlib.sha256(open(path, 'rb').read()).hexdigest() != asset['digest']: stop('받은 파일이 깃허브에 적힌 것과 다릅니다.')
+    out = os.path.join(to, 'src')
+    with zipfile.ZipFile(path) as z:
+        nav = [n for n in z.namelist() if re.match(r'Polestar_Nav\w*/', n)]
+        found = {n.split('/')[0] for n in nav}
+        if found != {f[0] for f in FOLDERS}: stop(f'길 찾기 폴더 구성이 바뀌었습니다: {sorted(found)}')
+        z.extractall(out, nav)
+    return out
+
+
+def toc(interface, new, title, ko, version, files):
+    main = new == 'Terrain'
+    head = [f'## Interface: {interface}', '## Title: Terrain' + (' - Route Engine' if main else f' - {title}'), '## Title-koKR: 지형 엔진' + ('' if main else f' - {ko}'),
+            '## Category: Jogak', '## Category-koKR: 조각',
+            '## Notes: ' + (title if main else 'Part of Terrain. Loads only when a path is needed.'),
+            '## Notes-koKR: ' + (ko if main else '지형 엔진의 일부예요. 길을 찾을 때만 불러와요.'),
+            '## Author: heronoah2nd (original authors: CREDITS.md)', f'## Version: {version}']
+    # 하위 폴더에도 그림이 없으면 애드온 목록에 물음표가 뜬다
+    head += ['## IconTexture: Interface\\AddOns\\Terrain\\icon']
+    if not main: head += ['## Group: Terrain', '## LoadOnDemand: 1', '## Dependencies: ' + ('Terrain' if new == 'Terrain_Core' else 'Terrain_Core')]
+    return '\n'.join(head + ['## X-License: GPL-3.0-or-later', ''] + files) + '\n'
+
+
+def build(src, dst, source, version):
+    nav = os.path.join(src, 'Polestar_Nav')
+    licence = open(os.path.join(nav, 'LICENSE'), encoding='utf-8').read()
+    if 'GNU GENERAL PUBLIC LICENSE' not in licence: stop('라이선스 글이 바뀌었습니다.')
+    credit = CREDIT.format(source=source, site=SITE, day=TODAY) + open(os.path.join(nav, 'CREDITS.md'), encoding='utf-8').read()
+    odd = set()
+    for old, new, title, ko in FOLDERS:
+        for root, _, files in os.walk(os.path.join(src, old)):
+            out = os.path.join(dst, new, os.path.relpath(root, os.path.join(src, old)))
+            os.makedirs(out, exist_ok=True)
+            for name in files:
+                if name.endswith('.toc') or name in ('CREDITS.md', 'LICENSE', 'PACK.json'): continue
+                data = open(os.path.join(root, name), 'rb').read()
+                if name.endswith('.lua'):
+                    data, n = FIND.subn(lambda m: NAMES[m.group(0)], data)
+                    while True:  # Terrain has no .Nav, so these questions to the original addon come out empty
+                        data, more = HOST.subn(lambda m: m.group(1) + b'Terrain', data)
+                        n += more
+                        if not more: break
+                    for line in data.split(b'\n'):
+                        code = line.split(b'--')[0]
+                        if len(line) < 2000: odd.update(LEFT.findall(code))
+                    if n: data = NOTICE.format(TODAY, source, SITE).encode() + data
+                open(os.path.join(out, name), 'wb').write(data)
+        text = open(os.path.join(src, old, old + '.toc'), encoding='utf-8-sig').read().replace('\r\n', '\n')
+        if 'GPL-3.0' not in field(text, 'X-License'): stop('라이선스가 바뀌었습니다.')
+        interface = field(text, 'Interface')
+        files = [l for l in text.split('\n') if l.strip() and not l.startswith('#')]
+        for name, body in (('LICENSE', licence), ('CREDITS.md', credit), (new + '.toc', toc(interface, new, title, ko, version, files))):
+            open(os.path.join(dst, new, name), 'w', encoding='utf-8').write(body)
+    face = os.path.join(dst, 'Terrain')
+    os.makedirs(face)
+    for name in ('Terrain.lua', 'icon.tga'): shutil.copy(os.path.join(HERE, 'api', name), face)
+    notes = 'Finds paths you can really walk. Other addons use it; it shows nothing by itself.', '걸어갈 수 있는 길을 찾아 줘요. 다른 애드온이 쓰는 애드온이라 혼자서는 아무것도 안 보여요.'
+    for name, body in (('LICENSE', licence), ('CREDITS.md', credit), ('Terrain.toc', toc(interface, 'Terrain', *notes, version, ['Terrain.lua']))):
+        open(os.path.join(face, name), 'w', encoding='utf-8').write(body)
+    if odd: stop(f'모르는 이름이 생겼습니다: {sorted(o.decode() for o in odd)}')
+
+
+def walks(tmp, root, main):
+    box = tempfile.mkdtemp(dir=tmp)
+    shutil.copy(os.path.join(HERE, 'check/inflate.py'), box)
+    r = subprocess.run(['lua', os.path.join(HERE, 'check/walks.lua'), box, root, main], capture_output=True, text=True, timeout=300)
+    if r.returncode: stop('길 찾기 시험이 돌지 않습니다.\n' + r.stderr[-600:])
+    return {n: (l, f) for n, l, f in (x.split('\t') for x in r.stdout.strip().split('\n'))}
+
+
+def face_mark(): return hashlib.sha256(open(os.path.join(HERE, 'api/Terrain.lua'), 'rb').read()).hexdigest()[:12]
+
+
+def install():
+    # pgrep -f 는 이 글자가 든 다른 셸도 게임으로 잡는다. 실제 프로그램 이름만 본다
+    names = subprocess.run(['ps', '-axo', 'comm='], capture_output=True, text=True, check=True).stdout.split('\n')
+    if any(n.strip().endswith('MacOS/World of Warcraft') for n in names):
+        sys.exit('게임이 켜져 있어 넣지 않았습니다. 게임을 끄고 python3 update.py --install 을 다시 돌리십시오.')
+    for new in OURS:
+        to = os.path.join(AO, new)
+        if os.path.isdir(to):
+            if not os.path.isfile(os.path.join(to, new + '.toc')): sys.exit(f'{to} 는 Terrain 이 아닙니다.')
+            shutil.rmtree(to)
+        shutil.copytree(os.path.join(HERE, new), to)
+    print('게임 폴더에 넣었습니다.')
+
+
+def main():
+    old = json.load(open(STATE, encoding='utf-8')) if os.path.isfile(STATE) else {}
+    tag = newest()
+    fresh = tag[1:] == old.get('source')
+    print(f'Terrain {old.get("version", "없음")} (폴스타 {old.get("source", "-")}) / 폴스타 정식 버전 {tag[1:]}: ' + ('새 것이 없습니다.' if fresh else '새 버전이 있습니다.'))
+    if '--look' in sys.argv: return
+    if not fresh or '--force' in sys.argv:
+        version = '1.0.0'
+        if old:
+            a, b, c = number(old['version'])
+            version = f'{a}.{b + 1}.0' if not fresh or face_mark() != old.get('api') else f'{a}.{b}.{c + 1}'
+        with tempfile.TemporaryDirectory() as tmp:
+            src, dst = fetch(tag, tmp), os.path.join(tmp, 'new')
+            build(src, dst, tag[1:], version)
+            with ThreadPoolExecutor(2) as both:
+                ours, theirs = both.submit(walks, tmp, dst, 'Terrain'), both.submit(walks, tmp, src, 'Polestar_Nav')
+                now, was_there = ours.result(), theirs.result()
+            if now != was_there: stop('Terrain 이 찾은 길이 원본과 다릅니다.')
+            lost = [n for n, (l, _) in now.items() if l == 'none']
+            if lost or len(now) < 6: stop(f'길을 못 찾는 곳이 있습니다: {lost}')
+            for n, (l, _) in now.items():
+                was = old.get('walks', {}).get(n)
+                far = was and abs(int(l) - was) > MOST * was
+                print(f'  {n}: {l}야드' + (f' (전에는 {was}야드' + (', 많이 달라졌으니 게임에서 보십시오)' if far else ')') if was and was != int(l) else ''))
+            for new in OURS:
+                shutil.rmtree(os.path.join(HERE, new), ignore_errors=True)
+                shutil.copytree(os.path.join(dst, new), os.path.join(HERE, new))
+        json.dump({'version': version, 'source': tag[1:], 'api': face_mark(), 'day': TODAY, 'walks': {n: int(l) for n, (l, _) in now.items()}},
+                  open(STATE, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        print(f'Terrain {version} 을 만들었습니다.')
+    if '--install' in sys.argv: install()
+
+
+main()

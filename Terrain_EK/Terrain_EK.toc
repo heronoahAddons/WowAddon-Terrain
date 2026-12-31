@@ -1,0 +1,38 @@
+## Interface: 16001
+## Title: Terrain - Eastern Kingdoms
+## Title-koKR: 지형 엔진 - 동부 왕국
+## Category: Jogak
+## Category-koKR: 조각
+## Notes: Part of Terrain. Loads only when a path is needed.
+## Notes-koKR: 지형 엔진의 일부예요. 길을 찾을 때만 불러와요.
+## Author: heronoah2nd (original authors: CREDITS.md)
+## Version: 1.3.3
+## IconTexture: Interface\AddOns\Terrain\icon
+## Group: Terrain
+## LoadOnDemand: 1
+## Dependencies: Terrain_Core
+## X-License: GPL-3.0-or-later
+
+Nav0_1.lua
+Nav0_2.lua
+Nav0_3.lua
+Nav0_4.lua
+Nav0_5.lua
+Nav0_6.lua
+Nav0_7.lua
+Nav0_8.lua
+Nav0_9.lua
+Nav0_10.lua
+Nav0_11.lua
+Nav0_12.lua
+Nav0_13.lua
+Nav0_14.lua
+Nav0_15.lua
+Nav0_16.lua
+Nav0_17.lua
+Nav0_18.lua
+Nav0_19.lua
+Nav0_20.lua
+Nav0_21.lua
+Nav0_22.lua
+Nav0_23.lua

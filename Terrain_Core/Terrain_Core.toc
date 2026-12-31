@@ -1,0 +1,34 @@
+## Interface: 16001
+## Title: Terrain - Router
+## Title-koKR: 지형 엔진 - 길 찾기
+## Category: Jogak
+## Category-koKR: 조각
+## Notes: Part of Terrain. Loads only when a path is needed.
+## Notes-koKR: 지형 엔진의 일부예요. 길을 찾을 때만 불러와요.
+## Author: heronoah2nd (original authors: CREDITS.md)
+## Version: 1.3.3
+## IconTexture: Interface\AddOns\Terrain\icon
+## Group: Terrain
+## LoadOnDemand: 1
+## Dependencies: Terrain
+## X-License: GPL-3.0-or-later
+
+Nav\Nav.xml
+Trails\Trails.lua
+Routing\Costs.lua
+Routing\Doorways.lua
+Routing\PathGrid.lua
+Routing\LiftWalk.lua
+Routing\Passages.lua
+Routing\Path.lua
+Nav3D\Scratch.lua
+Nav3D\TileStore.lua
+Nav3D\Spatial.lua
+Nav3D\Raycast.lua
+Nav3D\Funnel.lua
+Nav3D\LocalAStar.lua
+Nav3D\MacroGraph.lua
+Nav3D\Backend3D.lua
+Routing\Backend.lua
+Routing\PathJobs.lua
+API.lua

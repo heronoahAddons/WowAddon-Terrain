@@ -1,0 +1,14 @@
+{
+ "version": "1.3.3",
+ "source": "0.5.1",
+ "api": "1a775f487113",
+ "day": "2026-12-31",
+ "walks": {
+  "Razor Hill - Orgrimmar": 1582,
+  "Crossroads - Ratchet": 1438,
+  "Thunder Bluff - Bloodhoof": 1300,
+  "Brill - Undercity": 879,
+  "Goldshire - Stormwind": 1037,
+  "Senndal treehouse": 128
+ }
+}

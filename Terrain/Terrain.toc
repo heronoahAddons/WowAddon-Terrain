@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: Terrain - Route Engine
+## Title-koKR: 지형 엔진
+## Category: Jogak
+## Category-koKR: 조각
+## Notes: Finds paths you can really walk. Other addons use it; it shows nothing by itself.
+## Notes-koKR: 걸어갈 수 있는 길을 찾아 줘요. 다른 애드온이 쓰는 애드온이라 혼자서는 아무것도 안 보여요.
+## Author: heronoah2nd (original authors: CREDITS.md)
+## Version: 1.3.3
+## IconTexture: Interface\AddOns\Terrain\icon
+## X-License: GPL-3.0-or-later
+
+Terrain.lua

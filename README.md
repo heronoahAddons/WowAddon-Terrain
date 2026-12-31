@@ -1,0 +1,68 @@
+<img src=".github/icon.png" width="80" alt="">
+
+# Terrain - Route Engine
+
+**Walking paths for any addon.** For World of Warcraft: Forever. · [한국어](README.ko.md)
+
+Your addon knows where the player should go. Terrain tells it how to walk there: around mountains, over bridges, through cave mouths, up stairs and lifts. No other addon is needed, and it draws nothing by itself. What you show is up to you.
+
+## Start here
+
+1. Install Terrain and add `## Dependencies: Terrain` to your `.toc`. Use `OptionalDeps` if you can do without it.
+2. Ask for guidance:
+
+```lua
+local map, x, y = Terrain.FromMap(uiMapID, 0.52, 0.41)   -- a spot on a zone map
+local guide = Terrain.Guide(map, { x = x, y = y }, function(step, why)
+  if step then
+    -- walk towards step.x, step.y; step.left is the yards still to go
+  end
+end)
+
+Terrain.Cancel(guide)   -- when you are done
+```
+
+[example/TerrainExample](example/TerrainExample) is a small working addon. Copy the folder into `Interface/AddOns`, put a pin on the map and type `/walk`.
+
+## Functions
+
+| Function | What it does | You get |
+|---|---|---|
+| `Terrain.Guide(map, to, onStep, opts)` | Finds a path, follows it, finds a new one when the player leaves it | `onStep(step, points)` ten times a second, or `onStep(nil, why)` |
+| `Terrain.Find(map, from, to, done, opts)` | Finds one path | `done(points, yards)` or `done(nil, why)` |
+| `Terrain.Nearest(map, from, places, done, opts)` | Picks the place with the shortest walk | `done(index, yards, points)` or `done(nil, why)` |
+| `Terrain.Follow(points)` | Remembers how far along a path the player is | a function: `where(x, y)` returns a step |
+| `Terrain.Floors(map, x, y)` | Heights of the floors at one spot | a list; empty until that part of the map was read |
+| `Terrain.FromMap(uiMapID, x, y)` | Turns a zone map spot into world yards | `map, x, y` |
+| `Terrain.Available(map)` | Can paths be found on this continent now? | `true` or `false` |
+| `Terrain.Cancel(job)` | Stops what `Guide`, `Find` or `Nearest` returned | |
+
+**Places** are `{ x, y, z }` in world yards, as `UnitPosition('player')` gives them: x grows north, y grows west. `z` is optional. `map` is 0 for the Eastern Kingdoms, 1 for Kalimdor, 2991 for Zephras Isle.
+
+**A step** has `x, y, z` (walk towards it), `left` (yards to go), `off` (yards from the path), `here` (height of the path beside you), `index`, and `hop`, the next lift or drop: `{ lift, up, high, away, ride }`.
+
+**opts**: `faction = 'Horde'` or `'Alliance'` (the player's own if left out), `drops = true` to allow jumps that hurt.
+
+## Good to know
+
+- `points` and `step` are shared or used again. Read them, do not change them, and copy what you want to keep.
+- Callbacks come on a later frame, never inside the call.
+- Maps load the first time a path is asked for, never in combat. Ask for the first time in combat and `Available` is `false`.
+- Paths cover walking and lifts. Flights and boats are up to you.
+- The last eight paths are kept, so asking again for the same walk is cheap.
+
+## Make it better
+
+Use it, change it, send it back. That is what the licence is for.
+
+- **An idea or a bug**: [write it here](https://github.com/heronoahAddons/feedback/issues/new/choose).
+- **A change to the functions**: edit `api/Terrain.lua` and open a pull request. The `Terrain*` folders are made by `update.py`, so do not edit them by hand.
+- **A path that is wrong**: the maps and the path finding come from [Polestar](https://github.com/Polestar-Guides/polestar). A fix there reaches everyone, and Terrain picks it up with the next release.
+
+`python3 update.py --force` fetches the Polestar release, rebuilds the folders and runs the checks in `check/`. It needs `lua` 5.4 and the GitHub CLI `gh`.
+
+## Licence and credits
+
+GPL-3.0-or-later. You may use, change and share it. If you share Terrain or a changed copy, keep the licence and the credits and share your source too.
+
+The path finding and the maps are a modified copy of Polestar's: started by Cillian Berragan (Shortest Path Forever), with 3D meshes by Joey (Sefu) and maps by Leffe. The functions above are new. Terrain is not made or endorsed by the Polestar team. [Full credits](Terrain/CREDITS.md).
