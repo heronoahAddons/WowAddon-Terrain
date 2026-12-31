@@ -20,6 +20,8 @@ Polestar finds excellent walking paths, but it is a whole guide addon of about 1
 - Covers the Eastern Kingdoms, Kalimdor and Zephras Isle.
 - The maps load only when an addon first asks for a path, and never in combat.
 - Avoids settlements of the other faction and drops that would hurt you.
+- Knows your level: it goes around monsters that are dangerous to you and walks straight past the ones that are not.
+- Leads you out of caves and buildings by the shortest way.
 
 ## 🥾 하는 일
 
@@ -27,6 +29,8 @@ Polestar finds excellent walking paths, but it is a whole guide addon of about 1
 - 동부 왕국, 칼림도어, 제프라스 섬에서 돼요.
 - 다른 애드온이 처음 길을 물을 때만 지도를 불러와요. 전투 중에는 불러오지 않아요.
 - 상대 진영 마을과 뛰어내리면 다치는 곳은 피해 가요.
+- 내 레벨을 알고 있어요. 나에게 위험한 몹은 돌아가고, 약한 몹은 그냥 지나가요.
+- 동굴이나 건물 안에서 밖으로 나가는 제일 짧은 길을 알려 줘요.
 
 ## 🧩 For addon authors
 
@@ -44,6 +48,7 @@ Terrain.Cancel(guide)
 - `Terrain.Guide(map, to, onStep)` finds the path, follows it, and finds a new one when the player leaves it.
 - `Terrain.Find(map, from, to, done)` gives one path. The last eight are kept, and addons that ask for the same path share one search.
 - `Terrain.Nearest(map, from, places, done)` picks the place with the shortest walk.
+- `Terrain.WayOut(map, from, done)` gives the shortest walk out of a cave or a building.
 - `Terrain.Follow(points)` tells where the player is on a path and where to go next.
 - `Terrain.Floors(map, x, y)` lists the heights of the floors at one spot.
 - `Terrain.Available(map)`, `Terrain.FromMap(uiMapID, x, y)` and `Terrain.Cancel(job)` do the rest.

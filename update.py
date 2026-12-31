@@ -38,7 +38,7 @@ Terrain is a modified copy of the walking router and walking maps of **Polestar 
 folders `Polestar_Nav`, `Polestar_Nav_EK` and `Polestar_Nav_Kalimdor`), made on {day}.
 It is not made or endorsed by the Polestar authors.
 
-New: the `Terrain` folder (Terrain.lua), the functions other addons call.
+New: the `Terrain` folder (Terrain.lua), the functions other addons call, and `Terrain_Core/WayOut.lua`.
 Its functions follow a path, lead a player, pick the nearest of many places and share one search between addons; the original leaves that to its caller.
 Changed: the global names, the folder names, the .toc files and this note. Left out: PACK.json. The code and the maps are otherwise as they
 were released. `update.py` in Terrain's source does the whole conversion.
@@ -127,8 +127,11 @@ def build(src, dst, source, version):
         if 'GPL-3.0' not in field(text, 'X-License'): stop('라이선스가 바뀌었습니다.')
         interface = field(text, 'Interface')
         files = [l for l in text.split('\n') if l.strip() and not l.startswith('#')]
+        if new == 'Terrain_Core': files.append('WayOut.lua')
         for name, body in (('LICENSE', licence), ('CREDITS.md', credit), (new + '.toc', toc(interface, new, title, ko, version, files))):
             open(os.path.join(dst, new, name), 'w', encoding='utf-8').write(body)
+    # 라우터의 지도를 직접 읽어야 해서 우리 파일이지만 이 폴더에 넣는다
+    shutil.copy(os.path.join(HERE, 'api', 'WayOut.lua'), os.path.join(dst, 'Terrain_Core'))
     face = os.path.join(dst, 'Terrain')
     os.makedirs(face)
     for name in ('Terrain.lua', 'icon.tga'): shutil.copy(os.path.join(HERE, 'api', name), face)
@@ -146,7 +149,7 @@ def walks(tmp, root, main):
     return {n: (l, f) for n, l, f in (x.split('\t') for x in r.stdout.strip().split('\n'))}
 
 
-def face_mark(): return hashlib.sha256(open(os.path.join(HERE, 'api/Terrain.lua'), 'rb').read()).hexdigest()[:12]
+def face_mark(): return hashlib.sha256(b''.join(open(os.path.join(HERE, 'api', n), 'rb').read() for n in ('Terrain.lua', 'WayOut.lua'))).hexdigest()[:12]
 
 
 def install():

@@ -24,7 +24,7 @@ CreateFrame = function()
   frames[#frames + 1] = f
   return f
 end
-UnitFactionGroup = function() return 'Horde' end; geterrorhandler = function() return error end
+UnitFactionGroup = function() return 'Horde' end; local LEVEL = 0; UnitLevel = function() return LEVEL end; geterrorhandler = function() return error end
 InCombatLockdown = function() return false end; UnitOnTaxi = InCombatLockdown; issecretvalue = InCombatLockdown
 C_AddOns = { LoadAddOn = function(n) return LOAD(n) end, DoesAddOnExist = function() return true end, IsAddOnLoaded = function() return false end }; 
 local timers, sleeping = {}, {}
@@ -44,7 +44,7 @@ local BOX = {}
 local inside = setmetatable({ running = function() local c, main = coroutine.running(); if not main then return c end end }, { __index = coroutine })
 for _, k in ipairs { 'assert', 'error', 'ipairs', 'next', 'pairs', 'pcall', 'xpcall', 'print', 'rawequal', 'rawget', 'rawlen', 'rawset', 'select', 'setmetatable',
   'getmetatable', 'tonumber', 'tostring', 'type', 'unpack', 'wipe', 'math', 'table', 'string', 'coroutine', 'bit', 'GetTime', 'debugprofilestop', 'GetTimePreciseSec',
-  'Enum', 'C_EncodingUtil', 'CreateFrame', 'InCombatLockdown', 'UnitOnTaxi', 'issecretvalue', 'C_AddOns', 'C_Timer', 'UnitFactionGroup', 'geterrorhandler', 'UnitPosition' } do BOX[k] = _G[k] end
+  'Enum', 'C_EncodingUtil', 'CreateFrame', 'InCombatLockdown', 'UnitOnTaxi', 'issecretvalue', 'C_AddOns', 'C_Timer', 'UnitFactionGroup', 'UnitLevel', 'geterrorhandler', 'UnitPosition' } do BOX[k] = _G[k] end
 BOX._G = BOX; BOX.coroutine = inside
 local seen = {}
 local function run(dir, f, name, ns) local h = assert(io.open(dir .. f, 'rb')); local s = h:read('a'); h:close(); assert(load(s, '@' .. f, 't', BOX))(name, ns) end
@@ -119,6 +119,20 @@ get(1, a, b, { drops = true }); assert(searches == 3, 'other choices reused')
 -- the last one to cancel stops the search, and the next question starts a new one
 P.Cancel(P.Find(1, a, { x = -900, y = -3700 }, function() gone = true end)); for _ = 1, 50 do pump() end
 assert(not gone and searches == 4, 'cancel'); assert(get(1, a, { x = -900, y = -3700 }) and searches == 5, 'after cancel')
+-- the player's level: a new level is a new question, opts.level wins, and strong players get shorter walks
+searches = 0
+local far = { { 0, -441, -2596 }, { 0, 1629, -4373 }, { 0, -2321, -378 }, { 0, 315, -4692 }, { 0, -1277, 122 } }
+local weak, strong, shorter, longer, pairs_ = 0, 0, 0, 0, 0
+for i = 1, #far do for j = i + 1, #far do
+  local s, g = { x = far[i][2], y = far[i][3] }, { x = far[j][2], y = far[j][3] }
+  LEVEL = 0; local _, l0 = get(1, s, g); LEVEL = 60; local _, l60 = get(1, s, g)
+  assert(l0 and l60, 'level: no path'); pairs_ = pairs_ + 1; weak, strong = weak + l0, strong + l60
+  if l60 < l0 - 20 then shorter = shorter + 1 elseif l60 > l0 + 20 then longer = longer + 1 end
+end end
+say('level: %d walks, %.0f yards at 0, %.0f at 60, %d shorter, %d longer', pairs_, weak, strong, shorter, longer)
+assert(searches == pairs_ * 2 and strong < weak and shorter > longer, 'level does nothing')
+local n = searches; LEVEL = 60; get(1, a, b); LEVEL = 10; get(1, a, b, { level = 60 }); assert(searches == n + 1, 'opts.level not used')
+LEVEL = 0; searches = 5
 local r; P.Find(99, a, b, function(p, why) r = { p, why } end); wait(function() return r end); assert(r[1] == nil and r[2] == 'nodata')
 
 -- Nearest picks what one Find for each place would pick, with few and with many places
@@ -183,6 +197,35 @@ local function stroll(name, map, from, to)
   assert(last < 3 and most < 12 and hops == want, name .. ': lost the path')
 end
 for _, w in ipairs(WALKS) do stroll(w[1], w[2], { x = w[3][1], y = w[3][2] }, { x = w[4][1], y = w[4][2], z = w[4][3], reach = w[4][3] and 10 }) end
+
+-- WayOut: from inside caves, a building and a city below ground to ground without a roof; 'outside' under the sky; called off while it works
+local function wayout(map, x, y, z, off)
+  local r, slowest = nil, 0
+  local j = P.WayOut(map, { x = x, y = y, z = z }, function(p, w) assert(not r, 'answered twice'); r = { p, w } end)
+  assert(not r, 'answered inside the call')
+  local turn = 0
+  wait(function()
+    turn = turn + 1
+    if off and turn == 2 then P.Cancel(j) end
+    if off and turn > 300 then return true end
+    for k = 1, #sleeping do if not sleeping[k].off then local c = os.clock(); sleeping[k].fn(); slowest = math.max(slowest, os.clock() - c) end end
+    return r
+  end)
+  return r and r[1], r and r[2], slowest * 1000
+end
+for _, q in ipairs { { 'Fargodeep Mine', 0, -9809, 145, 15 }, { 'Jasperlode Mine', 0, -9106, -580, 60 }, { 'Goldshire inn', 0, -9462, 16, 57 }, { 'Undercity', 0, 1586, 239, -52 }, { 'Skull Rock', 1, 1481, -4796, 12 } } do
+  local pts, yards, slowest = wayout(q[2], q[3], q[4], q[5])
+  assert(pts, q[1] .. ': ' .. tostring(yards))
+  local e = pts[#pts]
+  local again, more = wayout(q[2], e.x, e.y, e.z)
+  assert(not again and more == 'outside', q[1] .. ': the way out ends under a roof')
+  local blind, about = wayout(q[2], q[3], q[4])
+  say('  out of %s: %.0f yards, without a height %s, slowest frame %.1f ms', q[1], yards, blind and ('%.0f'):format(about) or about, slowest)
+  assert(blind and slowest < 50, q[1] .. ': no height, or too slow')
+end
+local pts, why = wayout(1, -441, -2596); assert(not pts and why == 'outside', 'a roof over the Crossroads')
+pts, why = wayout(99, 0, 0); assert(not pts and why == 'nodata')
+assert(not wayout(0, 1586, 239, -52, true), 'WayOut called off, but answered')
 
 -- Guide: finds, leads, finds again after the player leaves the path, says so on another continent, and stops
 searches = 0

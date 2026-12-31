@@ -24,7 +24,7 @@ end)
 Terrain.Cancel(guide)   -- when you are done
 ```
 
-[example/TerrainExample](example/TerrainExample) is a small working addon. Copy the folder into `Interface/AddOns`, put a pin on the map and type `/walk`.
+[example/TerrainExample](example/TerrainExample) is a small working addon. Copy the folder into `Interface/AddOns`, put a pin on the map and type `/walk`. In a cave, type `/wayout`.
 
 ## Functions
 
@@ -33,17 +33,18 @@ Terrain.Cancel(guide)   -- when you are done
 | `Terrain.Guide(map, to, onStep, opts)` | Finds a path, follows it, finds a new one when the player leaves it | `onStep(step, points)` ten times a second, or `onStep(nil, why)` |
 | `Terrain.Find(map, from, to, done, opts)` | Finds one path | `done(points, yards)` or `done(nil, why)` |
 | `Terrain.Nearest(map, from, places, done, opts)` | Picks the place with the shortest walk | `done(index, yards, points)` or `done(nil, why)` |
+| `Terrain.WayOut(map, from, done, opts)` | Finds the shortest walk out of a cave or building | `done(points, yards)` or `done(nil, why)`; `why` is `'outside'` when there is no roof above |
 | `Terrain.Follow(points)` | Remembers how far along a path the player is | a function: `where(x, y)` returns a step |
 | `Terrain.Floors(map, x, y)` | Heights of the floors at one spot | a list; empty until that part of the map was read |
 | `Terrain.FromMap(uiMapID, x, y)` | Turns a zone map spot into world yards | `map, x, y` |
 | `Terrain.Available(map)` | Can paths be found on this continent now? | `true` or `false` |
-| `Terrain.Cancel(job)` | Stops what `Guide`, `Find` or `Nearest` returned | |
+| `Terrain.Cancel(job)` | Stops what `Guide`, `Find`, `Nearest` or `WayOut` returned | |
 
 **Places** are `{ x, y, z }` in world yards, as `UnitPosition('player')` gives them: x grows north, y grows west. `z` is optional. `map` is 0 for the Eastern Kingdoms, 1 for Kalimdor, 2991 for Zephras Isle.
 
 **A step** has `x, y, z` (walk towards it), `left` (yards to go), `off` (yards from the path), `here` (height of the path beside you), `index`, and `hop`, the next lift or drop: `{ lift, up, high, away, ride }`.
 
-**opts**: `faction = 'Horde'` or `'Alliance'` (the player's own if left out), `drops = true` to allow jumps that hurt.
+**opts**: `faction = 'Horde'` or `'Alliance'` (the player's own if left out), `level` (the player's own if left out; 0 keeps clear of every dangerous spot), `drops = true` to allow jumps that hurt.
 
 ## Good to know
 
@@ -51,6 +52,7 @@ Terrain.Cancel(guide)   -- when you are done
 - Callbacks come on a later frame, never inside the call.
 - Maps load the first time a path is asked for, never in combat. Ask for the first time in combat and `Available` is `false`.
 - Paths cover walking and lifts. Flights and boats are up to you.
+- `WayOut` was asked in 115 caves and found a way out of 108. In most of the others that floor is joined to nothing in the maps. Addons cannot know the player's height, so where floors lie over each other it may start from another floor. Give `z` if you know it.
 - The last eight paths are kept, so asking again for the same walk is cheap.
 
 ## Make it better
@@ -58,7 +60,7 @@ Terrain.Cancel(guide)   -- when you are done
 Use it, change it, send it back. That is what the licence is for.
 
 - **An idea or a bug**: [write it here](https://github.com/heronoahAddons/feedback/issues/new/choose).
-- **A change to the functions**: edit `api/Terrain.lua` and open a pull request. The `Terrain*` folders are made by `update.py`, so do not edit them by hand.
+- **A change to the functions**: edit the files in `api/` and open a pull request. The `Terrain*` folders are made by `update.py`, so do not edit them by hand.
 - **A path that is wrong**: the maps and the path finding come from [Polestar](https://github.com/Polestar-Guides/polestar). A fix there reaches everyone, and Terrain picks it up with the next release.
 
 `python3 update.py --force` fetches the Polestar release, rebuilds the folders and runs the checks in `check/`. It needs `lua` 5.4 and the GitHub CLI `gh`.

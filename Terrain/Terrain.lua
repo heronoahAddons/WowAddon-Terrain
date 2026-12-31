@@ -12,6 +12,7 @@
 --   Terrain.Available(map)                      can paths be found on this continent?
 --   Terrain.Find(map, from, to, done)           one path: done(points, yards)
 --   Terrain.Nearest(map, from, places, done)    which of many places is the shortest walk? done(index, yards, points)
+--   Terrain.WayOut(map, from, done)             the shortest walk out of this cave or building: done(points, yards)
 --   Terrain.Follow(points)                      where am I on this path, and where next?
 --   Terrain.Floors(map, x, y)                   heights of the floors at one spot
 --   Terrain.FromMap(uiMapID, x, y)              zone map spot to world yards
@@ -22,7 +23,7 @@
 -- Every done is called once, on a later frame, never from inside the call. Without a path it is done(nil, reason).
 -- The router and the maps load the first time they are needed, never in combat.
 
-Terrain = { version = 2 }
+Terrain = { version = 3 }
 
 local MAPS = { [0] = true, [1] = true, [2991] = true }
 
@@ -58,12 +59,16 @@ function Terrain.Available(map)
   return router and router.Available(map) or false
 end
 
+local function secret(v) return v == nil or issecretvalue and issecretvalue(v) end
+
 local function choices(opts)
   local faction = opts and opts.faction or UnitFactionGroup('player')
+  -- Monsters far below the player do not attack from afar, so the router walks past them. 0 keeps clear of them all.
+  local level = opts and opts.level or UnitLevel('player')
   return {
     profile = (faction == 'Horde' or faction == 'Alliance') and faction or nil,
     style = not (opts and opts.drops) and 'safest' or nil,
-    waterWalking = false, walkLevel = 0, priceTerrain = true,
+    waterWalking = false, walkLevel = not secret(level) and math.max(0, level) or 0, priceTerrain = true,
   }
 end
 
@@ -75,7 +80,7 @@ local KEEP, SAME = 8, 3 -- paths kept; a start this close (yards) is the same st
 local kept, open = {}, {}
 
 local function same(e, map, from, to, o)
-  return e.map == map and e.profile == o.profile and e.style == o.style
+  return e.map == map and e.profile == o.profile and e.style == o.style and e.level == o.walkLevel
     and e.tx == to.x and e.ty == to.y and e.tz == to.z and e.reach == to.reach
     and flat(e.fx, e.fy, from.x, from.y) <= SAME
     and (e.fz == from.z or e.fz and from.z and math.abs(e.fz - from.z) <= 1) and true or false
@@ -93,7 +98,8 @@ end
 -- from, to: { x, y, z }. to.reach: also accept the nearest ground within so many yards of to.z.
 -- points: { x, y, z } from start to goal, shared with everyone who asked: read them, do not change them.
 -- A point with rideFrom is where you step off a lift. Terrain.Follow reads all that for you.
--- opts (all optional): faction = 'Horde' or 'Alliance' (yours if left out); drops = true allows jumps that hurt.
+-- opts (all optional): faction = 'Horde' or 'Alliance' (yours if left out); drops = true allows jumps that hurt;
+-- level = how strong the walker is (yours if left out), 0 to keep clear of every dangerous spot.
 function Terrain.Find(map, from, to, done, opts)
   local job = { done = done }
   if not Terrain.Available(map) then return later(job, nil, 'nodata') end
@@ -110,7 +116,7 @@ function Terrain.Find(map, from, to, done, opts)
     job.search = e
     return job
   end
-  e = { map = map, profile = o.profile, style = o.style, fx = from.x, fy = from.y, fz = from.z,
+  e = { map = map, profile = o.profile, style = o.style, level = o.walkLevel, fx = from.x, fy = from.y, fz = from.z,
     tx = to.x, ty = to.y, tz = to.z, reach = to.reach, jobs = { job } }
   job.search = e
   open[#open + 1] = e
@@ -172,7 +178,38 @@ function Terrain.Nearest(map, from, places, done, opts)
   return job
 end
 
--- Stops anything Find, Nearest or Guide returned. Its callback is not called any more. Others who asked for the same path still get it.
+-- Out of a cave or a building: the shortest walk to open country. Calls done(points, yards), or done(nil, reason):
+-- 'outside' when there is no roof over that place, 'unreachable' when no way out is known.
+-- from: { x, y, z }. Addons do not know the player's height, so without z the lowest floor with a way out is taken, and where floors
+-- lie over each other that can be another one than the player's. On the hill above a cave it finds the way out of the cave.
+-- Hand points to Terrain.Follow to lead the player.
+local SLICE = 3 -- milliseconds of work in one frame
+
+function Terrain.WayOut(map, from, done, opts)
+  local job = { done = done }
+  if not Terrain.Available(map) then return later(job, nil, 'nodata') end
+  local x, y, z, stop = from.x, from.y, from.z, 0
+  local work = coroutine.create(function()
+    return engine().WaysOut(map, x, y, z, function() if debugprofilestop() > stop then coroutine.yield() end end)
+  end)
+  job.ticker = C_Timer.NewTicker(0, function()
+    stop = debugprofilestop() + SLICE
+    local ok, ways, more = coroutine.resume(work)
+    if ok and coroutine.status(work) ~= 'dead' then return end
+    job.ticker:Cancel()
+    job.ticker = nil
+    if not ok then geterrorhandler()(ways) end
+    if not ok or not ways then return call(done, nil, ok and more or 'error') end
+    for i = #ways, 9, -1 do ways[i] = nil end
+    job.asking = Terrain.Nearest(map, { x = x, y = y, z = more }, ways, function(i, yards, points)
+      job.asking = nil
+      if i then call(done, points, yards) else call(done, nil, yards) end
+    end, opts)
+  end)
+  return job
+end
+
+-- Stops anything Find, Nearest, WayOut or Guide returned. Its callback is not called any more. Others who asked for the same path still get it.
 function Terrain.Cancel(job)
   if not job or job.cancelled then return end
   job.cancelled = true
@@ -291,8 +328,6 @@ end
 
 local EVERY, OFF_PATH = 0.1, 25 -- seconds between looks; further from the path than this (yards) and a new one is found
 local AGAIN, RETRY = 3, 30      -- seconds before looking for a new path after leaving one, and after finding none
-
-local function secret(v) return v == nil or issecretvalue and issecretvalue(v) end
 
 -- Leads the player to a place: finds the path, follows it, and finds a new one when the player leaves it.
 -- onStep(step, points) is called ten times a second while there is a path: step is what Terrain.Follow gives.

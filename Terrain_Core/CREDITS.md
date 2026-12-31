@@ -4,7 +4,7 @@ Terrain is a modified copy of the walking router and walking maps of **Polestar 
 folders `Polestar_Nav`, `Polestar_Nav_EK` and `Polestar_Nav_Kalimdor`), made on 2026-12-31.
 It is not made or endorsed by the Polestar authors.
 
-New: the `Terrain` folder (Terrain.lua), the functions other addons call.
+New: the `Terrain` folder (Terrain.lua), the functions other addons call, and `Terrain_Core/WayOut.lua`.
 Its functions follow a path, lead a player, pick the nearest of many places and share one search between addons; the original leaves that to its caller.
 Changed: the global names, the folder names, the .toc files and this note. Left out: PACK.json. The code and the maps are otherwise as they
 were released. `update.py` in Terrain's source does the whole conversion.
