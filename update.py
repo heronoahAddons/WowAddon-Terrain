@@ -29,7 +29,7 @@ NAMES = {b'PolestarPathData': b'TerrainPathData', b'PolestarNavChokepoints': b'T
 FIND = re.compile(b'|'.join(re.escape(k) + (b'' if k.endswith(b'"') else rb'\b') for k in NAMES))
 HOST = re.compile(rb'^([^\n-]*(?:-(?!-)[^\n-]*)*?)\bPolestar\b(?=\.| and\b|$)', re.M)  # the original addon itself, outside comments
 LEFT = re.compile(rb'\bPolestar\b|\bPolestar_\w+|\bPolestar[A-Z]\w*')
-INSIDE = ['WayOut.lua', 'Water.lua']  # ours, but they read the router's maps, so they live in Terrain_Core
+INSIDE = ['WayOut.lua', 'Water.lua', 'Height.lua']  # ours, but they read the router's maps, so they live in Terrain_Core
 MOST = 0.15  # a walk whose length changed by more than this share is worth a look
 NOTICE = ('-- Modified for Terrain on {}: global and folder names changed, nothing else. From Polestar {} ({}).\n'
           '-- GPL-3.0-or-later. See LICENSE and CREDITS.md.\n')
@@ -39,7 +39,7 @@ Terrain is a modified copy of the walking router and walking maps of **Polestar 
 folders `Polestar_Nav`, `Polestar_Nav_EK` and `Polestar_Nav_Kalimdor`), made on {day}.
 It is not made or endorsed by the Polestar authors.
 
-New: the `Terrain` folder (Terrain.lua), the functions other addons call, and `Terrain_Core/WayOut.lua` and `Water.lua`.
+New: the `Terrain` folder (Terrain.lua), the functions other addons call, and `WayOut.lua`, `Water.lua`, `Height.lua` and `Heights.lua` in `Terrain_Core`.
 Its functions follow a path, lead a player, pick the nearest of many places and share one search between addons; the original leaves that to its caller.
 Changed: the global names, the folder names, the .toc files and this note. Left out: PACK.json. The code and the maps are otherwise as they
 were released. `update.py` in Terrain's source does the whole conversion.
@@ -50,6 +50,7 @@ were released. `update.py` in Terrain's source does the whole conversion.
 - **Cillian Berragan**, Copyright (C) 2026, whose Shortest Path Forever (https://github.com/cjber/shortest-path-forever) the router started from.
 - **Joey (Sefu)**, Copyright (C) 2026, for the 3D meshes of Swiftpath (https://github.com/Sefurio/swiftpath-opensource) that the maps here are made from.
 - **Leffe**, whose navigation maps Polestar walked on before the 3D ones. His map files are not part of Terrain.
+- **CMaNGOS** (https://github.com/cmangos/classic-db, GPL-3.0), for the heights creatures and objects stand at (`Heights.lua`). They come by way of Polestar's Codex, which adds those of the places new in Forever.
 - **Mikko Mononen**, for Recast and Detour, the kind of mesh the maps use.
 
 Terrain is under the GNU General Public License, version 3 (`LICENSE`). The original credits follow.
@@ -87,7 +88,7 @@ def fetch(tag, to):
         nav = [n for n in z.namelist() if re.match(r'Polestar_Nav\w*/', n)]
         found = {n.split('/')[0] for n in nav}
         if found != {f[0] for f in FOLDERS}: stop(f'길 찾기 폴더 구성이 바뀌었습니다: {sorted(found)}')
-        z.extractall(out, nav)
+        z.extractall(out, nav + [n for n in z.namelist() if re.fullmatch(r'Polestar_Codex/(Npcs\d+|Objects\d+|Meta)\.lua|Polestar/Nav/TravelData\.lua', n)])
     return out
 
 
@@ -102,6 +103,50 @@ def toc(interface, new, title, ko, version, files):
     head += ['## IconTexture: Interface\\AddOns\\Terrain\\icon']
     if not main: head += ['## Group: Terrain', '## LoadOnDemand: 1', '## Dependencies: ' + ('Terrain' if new == 'Terrain_Core' else 'Terrain_Core')]
     return '\n'.join(head + ['## X-License: GPL-3.0-or-later', ''] + files) + '\n'
+
+
+def spawns(src):
+    # 폴스타 Codex 에서 NPC·물건이 서 있는 높이. 자리(x, y)는 QuestieDB 에서 온 것이라 담지 않는다. 시험할 때만 본다
+    where = os.path.join(src, 'Polestar_Codex')
+    meta = open(os.path.join(where, 'Meta.lua'), encoding='utf-8').read()
+    if not re.search(r'GPL-3\.0; spawn heights \(z\) only[^\n]*\n\s*name = "CMaNGOS classic-db: creature and gameobject spawn heights"', meta): stop('높이 자료의 라이선스 글이 바뀌었습니다.')
+    zones = {int(z): [float(v) for v in r] for z, *r in re.findall(r'\[(\d+)\] = \{ name = "[^"]*", c = (\d+), top = ([-\d.]+), bottom = ([-\d.]+), left = ([-\d.]+), right = ([-\d.]+) \}', open(os.path.join(src, 'Polestar/Nav/TravelData.lua'), encoding='utf-8').read())}
+    if len(zones) < 40: stop('지역 지도의 자리를 읽지 못했습니다.')
+    for name in sorted(n for n in os.listdir(where) if re.fullmatch(r'(Npcs|Objects)\d+\.lua', n)):
+        text = open(os.path.join(where, name), encoding='utf-8').read()
+        kind = re.search(r'C\.Register\("(npc|object)"', text)
+        for row in text.split('\\n') if kind else ():
+            ident, _, rest = row.partition('\\t')
+            fields = rest.split('\\t')[-1].split('"')[0].split(';')
+            z = next((i for i, f in enumerate(fields) if re.fullmatch(r'z[-\d.,]*', f)), None)
+            if not ident.isdigit() or z is None: continue
+            heights, at = fields[z][1:].split(','), 0
+            for group in fields[7 if kind.group(1) == 'npc' else 2:z]:
+                zone, _, *spots = group.split(',') if group.count(',') > 1 else ('', '')
+                for a, b in zip(spots[::2], spots[1::2]):
+                    h = heights[at] if at < len(heights) else ''
+                    at += 1
+                    if h and zone.isdigit() and int(zone) in zones:
+                        c, top, bottom, left, right = zones[int(zone)]
+                        yield kind.group(1), int(ident), int(c), top + (bottom - top) * float(b) / 1000, left + (right - left) * float(a) / 1000, float(h)
+
+
+def heights(src, source):
+    known = {}
+    for kind, ident, c, _, _, z in spawns(src): known.setdefault(kind, {}).setdefault((ident, c), set()).add(z)
+    text = ('-- Heights at which creatures and objects stand, made for Terrain on {} by update.py. GPL-3.0-or-later (LICENSE, CREDITS.md).\n'
+            '-- From the Codex of Polestar {}, which took them from CMaNGOS classic-db (https://github.com/cmangos/classic-db, GPL-3.0) and, for the\n-- places new in Forever, from the sources in its Meta.lua. One line each: id@continent:heights\n'
+            'local _, ns = ...\nns.Heights = {{}}\n').format(TODAY, source)
+    for kind in ('npc', 'object'):
+        if len(known.get(kind, ())) < 500: stop(f'{kind} 높이 자료를 읽지 못했습니다.')
+        rows = []
+        for (ident, c), all_z in sorted(known[kind].items()):
+            apart = []
+            for z in sorted(all_z):
+                if not apart or z - apart[-1] > 1.5: apart.append(z)
+            rows.append(f'{ident}@{c}:' + ','.join(f'{z:g}' for z in apart))
+        text += f'ns.Heights.{kind} = [[\n\n' + '\n'.join(rows) + '\n]]\n'
+    return text
 
 
 def build(src, dst, source, version):
@@ -132,11 +177,12 @@ def build(src, dst, source, version):
         if 'GPL-3.0' not in field(text, 'X-License'): stop('라이선스가 바뀌었습니다.')
         interface = field(text, 'Interface')
         files = [l for l in text.split('\n') if l.strip() and not l.startswith('#')]
-        if new == 'Terrain_Core': files += INSIDE
+        if new == 'Terrain_Core': files += ['Heights.lua'] + INSIDE
         for name, body in (('LICENSE', licence), ('CREDITS.md', credit), (new + '.toc', toc(interface, new, title, ko, version, files))):
             open(os.path.join(dst, new, name), 'w', encoding='utf-8').write(body)
     # 라우터의 지도를 직접 읽어야 해서 우리 파일이지만 이 폴더에 넣는다
     for name in INSIDE: shutil.copy(os.path.join(HERE, 'api', name), os.path.join(dst, 'Terrain_Core'))
+    open(os.path.join(dst, 'Terrain_Core', 'Heights.lua'), 'w', encoding='utf-8').write(heights(src, source))
     face = os.path.join(dst, 'Terrain')
     os.makedirs(face)
     for name in ('Terrain.lua', 'icon.tga'): shutil.copy(os.path.join(HERE, 'api', name), face)

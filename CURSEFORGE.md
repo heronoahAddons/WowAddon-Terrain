@@ -32,9 +32,11 @@ Polestar finds excellent walking paths, but it is a whole guide addon of about 1
 - **1.5부터:** 동굴이나 건물 안에서 밖으로 나가는 제일 짧은 길을 알려 줘요.
 - **1.5부터:** 물 위를 걸을 수 있을 때의 빠른 길도 찾아요. 그래서 다른 애드온이 출발하기 전에 미리 알려 줄 수 있어요.
 
-## 🧩 For addon authors
+## 🧩 Functions for your addon
 
-Add `## Dependencies: Terrain` to your `.toc`. This is all an arrow needs:
+Add `## Dependencies: Terrain` to your `.toc`, and call these from your code. Places are in world yards, as `UnitPosition` gives them. `map` is 0 for the Eastern Kingdoms, 1 for Kalimdor, 2991 for Zephras Isle.
+
+**Lead a player somewhere.** This is all an arrow needs:
 
 ```lua
 local guide = Terrain.Guide(map, { x = x, y = y }, function(step, why)
@@ -42,34 +44,61 @@ local guide = Terrain.Guide(map, { x = x, y = y }, function(step, why)
     -- walk towards step.x, step.y; step.left is the yards to go; step.hop is the next lift or drop
   end
 end)
-Terrain.Cancel(guide)
+Terrain.Cancel(guide)   -- stop
 ```
 
-- `Terrain.Guide(map, to, onStep)` leads the player there and finds a new path when they leave it.
-- `Terrain.Find(map, from, to, done)` gives one path and its length.
-- `Terrain.Nearest(map, from, places, done)` picks the place with the shortest walk.
-- `Terrain.WayOut(map, from, done)` gives the shortest walk out of a cave or a building. From 1.5.
-- `Terrain.Follow(points)` tells where the player is on a path and where to go next.
-- `Terrain.Floors(map, x, y)` lists the heights of the floors at one spot.
-- `Terrain.FromMap(uiMapID, x, y)` turns a spot on a zone map into world yards.
-- `Terrain.Available(map)` tells whether paths can be found on this continent now.
-- `Terrain.Cancel(job)` stops any of them.
+**Ask for a path**
+
+- `Terrain.Find(map, from, to, done)` → `done(points, yards, wet)`: one path, its length, and how much of it is over water.
+- `Terrain.Nearest(map, from, places, done)` → `done(index, yards, points)`: which of these places is the shortest walk?
+- `Terrain.WayOut(map, from, done)` → `done(points, yards)`: the shortest walk out of a cave or a building. From 1.5.
+- `Terrain.Follow(points)` → `where(x, y)`: where the player is on a path, and where to go next.
+
+**Ask about a place**
+
+- `Terrain.Floors(map, x, y)` → a list of heights: the floors at one spot.
+- `Terrain.Height(map, x, y, { npc = id })` → a height: the floor a creature stands on. Also `{ object = id }`. From 1.6.
+- `Terrain.FromMap(uiMapID, x, y)` → `map, x, y`: a spot on a zone map in world yards.
+- `Terrain.Available(map)` → `true` or `false`: can paths be found here now?
+
+**Choices** go last, as in `Terrain.Find(map, from, to, done, { water = true })`
+
+- `faction = 'Horde'` or `'Alliance'`: whose settlements to avoid. Yours if left out.
+- `drops = true`: allow jumps that hurt.
+- `level = 60`: how strong the walker is. Yours if left out. From 1.5.
+- `water = true`: for a player who can walk on water. From 1.5.
 
 [Guide with examples to copy, source and a small example addon](https://github.com/heronoahAddons/WowAddon-Terrain)
 
-## 🧩 애드온을 만드는 분께
+## 🧩 내 애드온에서 부르는 함수
 
-`.toc`에 `## Dependencies: Terrain`을 적고 위의 함수를 부르면 돼요.
+`.toc`에 `## Dependencies: Terrain`을 적고 코드에서 부르면 돼요. 자리는 `UnitPosition`과 같은 세계 좌표예요. `map`은 동부 왕국 0, 칼림도어 1, 제프라스 섬 2991이에요.
 
-- `Terrain.Guide`: 그곳까지 안내해요. 길에서 벗어나면 새 길을 찾아요.
-- `Terrain.Find`: 길 하나와 거리를 알려 줘요.
-- `Terrain.Nearest`: 여러 곳 가운데 걸어서 제일 가까운 곳을 골라요.
-- `Terrain.WayOut`: 동굴이나 건물에서 나가는 제일 짧은 길을 찾아요. 1.5부터 돼요.
-- `Terrain.Follow`: 길 위에서 어디쯤인지, 다음에 어디로 갈지 알려 줘요.
-- `Terrain.Floors`: 한 자리에 있는 층의 높이를 알려 줘요.
-- `Terrain.FromMap`: 지역 지도의 자리를 세계 좌표로 바꿔요.
-- `Terrain.Available`: 이 대륙에서 지금 길을 찾을 수 있는지 알려 줘요.
-- `Terrain.Cancel`: 하던 일을 멈춰요.
+**안내하기**
+
+- `Terrain.Guide(map, to, onStep)`: 그곳까지 안내해요. 1초에 열 번 걸어갈 쪽과 남은 거리를 알려 주고, 길에서 벗어나면 새 길을 찾아요.
+- `Terrain.Cancel(job)`: 안내나 찾기를 멈춰요.
+
+**길 묻기**
+
+- `Terrain.Find(map, from, to, done)`: 길 하나와 그 거리, 물을 건너는 거리를 알려 줘요.
+- `Terrain.Nearest(map, from, places, done)`: 여러 곳 가운데 걸어서 제일 가까운 곳을 골라요.
+- `Terrain.WayOut(map, from, done)`: 동굴이나 건물에서 나가는 제일 짧은 길을 찾아요. 1.5부터 돼요.
+- `Terrain.Follow(points)`: 길 위에서 어디쯤인지, 다음에 어디로 갈지 알려 줘요.
+
+**자리 묻기**
+
+- `Terrain.Floors(map, x, y)`: 한 자리에 있는 층의 높이를 모두 알려 줘요.
+- `Terrain.Height(map, x, y, { npc = 번호 })`: NPC가 서 있는 층의 높이를 알려 줘요. 물건은 `{ object = 번호 }`로 물어요. 1.6부터 돼요.
+- `Terrain.FromMap(uiMapID, x, y)`: 지역 지도의 자리를 세계 좌표로 바꿔요.
+- `Terrain.Available(map)`: 이 대륙에서 지금 길을 찾을 수 있는지 알려 줘요.
+
+**고를 수 있는 것**: 맨 뒤에 `{ water = true }`처럼 넣어요
+
+- `faction`: 어느 진영의 길인지 정해요. 안 적으면 내 진영이에요.
+- `drops = true`: 뛰어내리면 다치는 길도 허락해요.
+- `level`: 몇 레벨에 맞출지 정해요. 안 적으면 내 레벨이에요. 1.5부터 돼요.
+- `water = true`: 물 위를 걸을 수 있을 때의 길을 찾아요. 1.5부터 돼요.
 
 [복사해서 쓰는 예제가 있는 한국어 안내서](https://github.com/heronoahAddons/WowAddon-Terrain/blob/main/README.ko.md)
 
@@ -85,12 +114,13 @@ The path finding and the maps are a modified copy of [Polestar](https://github.c
 - **Cillian Berragan**, whose [Shortest Path Forever](https://www.curseforge.com/wow/addons/shortest-path-forever) the router started from,
 - **Joey (Sefu)**, for the 3D meshes of [Swiftpath](https://github.com/Sefurio/swiftpath-opensource) the maps are made from,
 - **Leffe**, whose navigation maps came before the 3D ones (his map files are not in Terrain),
+- **CMaNGOS**, whose [classic-db](https://github.com/cmangos/classic-db) knows how high creatures stand,
 - **Mikko Mononen**, for Recast and Detour.
 
 If you want guides, quests and a finished arrow, install Polestar itself. The functions listed above are new. Terrain is not made or endorsed by the Polestar team.
 
 ## 🙏 감사 인사
 
-길 찾기와 지도는 폴스타의 것을 고쳐 담았어요. 만들고 공개해 주신 폴스타 제작진, Cillian Berragan, Joey(Sefu), Leffe, Mikko Mononen께 감사드려요. 퀘스트 안내와 화살표까지 필요하면 폴스타를 설치하세요. 폴스타 제작진이 만들거나 보증한 애드온은 아니에요.
+길 찾기와 지도는 폴스타의 것을 고쳐 담았어요. 만들고 공개해 주신 폴스타 제작진, Cillian Berragan, Joey(Sefu), Leffe, CMaNGOS, Mikko Mononen께 감사드려요. 퀘스트 안내와 화살표까지 필요하면 폴스타를 설치하세요. 폴스타 제작진이 만들거나 보증한 애드온은 아니에요.
 
 License: GNU General Public License, version 3

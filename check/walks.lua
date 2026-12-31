@@ -223,6 +223,10 @@ end
 local off = P.Find(1, { x = 754, y = -4423 }, { x = 2200, y = -6200 }, function() error('called off, but answered') end, { water = true })
 for _ = 1, 3 do pump() end; P.Cancel(off); for _ = 1, 300 do pump(); for k = 1, #sleeping do if not sleeping[k].off then sleeping[k].fn() end end end
 
+-- Height: the floor of a creature in a tree house, of one in a city below ground, and silence about strangers and other places
+local h = P.Height(2991, 4062.5, 1801.5, { npc = 257554 }); assert(h and math.abs(h - 1020.2) < 3, 'height: tree house ' .. tostring(h))
+assert(P.Height(2991, 4062.5, 1801.5, { npc = 1 }) == nil and P.Height(2991, 3300, 1800, { npc = 257554 }) == nil and P.Height(99, 0, 0, { npc = 257554 }) == nil, 'height: made up')
+
 -- WayOut: from inside caves, a building and a city below ground to ground without a roof; 'outside' under the sky; called off while it works
 local function wayout(map, x, y, z, off)
   local r, slowest = nil, 0

@@ -26,16 +26,7 @@ end)
 Terrain.Cancel(guide)   -- 다 썼으면 멈춰요
 ```
 
-[example/TerrainExample](example/TerrainExample)은 바로 돌아가는 작은 애드온이에요. 폴더를 `Interface/AddOns`에 복사하고, 지도에 핀을 찍은 뒤 `/terrain walk`를 입력해 보세요.
-
-| 예제의 명령어 | |
-|---|---|
-| `/terrain walk` | 지도에 찍은 핀까지 안내해요 |
-| `/terrain water` | 물 위를 걸을 수 있을 때 핀까지 가는 길을 안내해요 |
-| `/terrain out` | 동굴이나 건물에서 밖으로 안내해요 |
-| `/terrain stop` | 멈춰요 |
-
-명령어는 모든 애드온이 함께 쓰는 자리예요. 내 애드온 이름 하나만 쓰고 나머지는 그 뒤에 붙이세요.
+[example/TerrainExample](example/TerrainExample)은 바로 돌아가는 작은 애드온이에요. 폴더를 `Interface/AddOns`에 복사하고, 월드맵에 핀을 찍으면 글자가 그곳까지 안내해요.
 
 ## 함수
 
@@ -47,6 +38,7 @@ Terrain.Cancel(guide)   -- 다 썼으면 멈춰요
 | `Terrain.WayOut(map, from, done, opts)` | 동굴이나 건물에서 밖으로 나가는 제일 짧은 길을 찾아요 | `done(points, yards, wet)` 또는 `done(nil, why)`. 머리 위에 지붕이 없으면 `why`는 `'outside'`예요 |
 | `Terrain.Follow(points)` | 길 위에서 어디쯤인지 기억해요 | 함수 하나. `where(x, y)`를 부르면 step을 줘요 |
 | `Terrain.Floors(map, x, y)` | 한 자리에 있는 층의 높이를 알려 줘요 | 높이 목록. 그 근처 지도를 읽기 전에는 비어 있어요 |
+| `Terrain.Height(map, x, y, who)` | NPC나 물건이 서 있는 층의 높이를 알려 줘요. `who`는 `{ npc = 번호 }` 또는 `{ object = 번호 }` | 바로 높이를 줘요. 모르면 `nil` |
 | `Terrain.FromMap(uiMapID, x, y)` | 지역 지도의 자리를 세계 좌표로 바꿔요 | `map, x, y` |
 | `Terrain.Available(map)` | 이 대륙에서 지금 길을 찾을 수 있나요? | `true` 또는 `false` |
 | `Terrain.Cancel(job)` | `Guide`, `Find`, `Nearest`, `WayOut`이 돌려준 일을 멈춰요 | |
@@ -66,6 +58,10 @@ end)
 Terrain.Nearest(map, me, { { x = -441, y = -2596 }, { x = -956, y = -3754 } }, function(index, yards)
   if index then print(index .. '번째 곳이 제일 가까워요') end
 end)
+
+-- NPC가 있는 층까지 안내해 주세요
+local z = Terrain.Height(map, npcX, npcY, { npc = npcID })
+Terrain.Guide(map, { x = npcX, y = npcY, z = z, reach = z and 10 }, onStep)
 
 -- 이 동굴에서 어떻게 나가나요?
 Terrain.WayOut(map, me, function(points, yards)
@@ -90,6 +86,7 @@ end)
 - 지도는 처음 길을 물을 때 불러오고, 전투 중에는 불러오지 않아요. 전투 중에 처음 물으면 `Available`이 `false`예요.
 - 걷는 길과 승강기만 찾아요. 비행과 배는 직접 이어 주세요.
 - `WayOut`은 동굴 115곳에서 물어 108곳의 출구를 찾았어요. 못 찾은 곳은 대부분 지도에서 그 바닥이 바깥과 끊겨 있어요. 애드온은 캐릭터의 높이를 알 수 없어서, 층이 겹친 곳에서는 다른 층부터 찾을 수도 있어요. 높이를 알면 `z`를 넣어 주세요.
+- `Height`는 층이 겹친 3,600곳에서 재어 보니 100곳 가운데 93곳에서 맞는 층을 알려 줬어요. 틀린 곳은 1곳이 안 되고, 나머지는 모른다고 `nil`을 줘요.
 - 먼바다에서 피로해지는 곳은 지도에 없어요. 멀리 보낼 때는 직접 살펴 주세요.
 - 마지막 여덟 개의 길을 기억해서, 같은 길을 다시 물어도 부담이 적어요.
 
@@ -113,6 +110,7 @@ end)
 - **Cillian Berragan**: 길 찾기는 이분의 [Shortest Path Forever](https://github.com/cjber/shortest-path-forever)에서 시작했어요.
 - **Joey(Sefu)**: 지도의 바탕이 된 [Swiftpath](https://github.com/Sefurio/swiftpath-opensource)의 3D 지형을 만들었어요.
 - **Leffe**: 3D 지도 이전에 폴스타가 쓰던 지도를 만들었어요. 이분의 지도 파일은 지형 엔진에 들어 있지 않아요.
+- **CMaNGOS**: NPC가 서 있는 높이는 이곳의 [classic-db](https://github.com/cmangos/classic-db)에서 왔어요.
 - **Mikko Mononen**: 이런 3D 지도의 방식인 Recast와 Detour를 만들었어요.
 
 퀘스트 안내와 화살표까지 갖춘 애드온이 필요하면 [폴스타](https://github.com/Polestar-Guides/polestar)를 설치하세요. 위의 함수는 새로 만들었어요. 폴스타 제작진이 만들거나 보증한 애드온은 아니에요. [전체 목록](Terrain/CREDITS.md)

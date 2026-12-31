@@ -6,7 +6,7 @@
 ## Notes: Part of Terrain. Loads only when a path is needed.
 ## Notes-koKR: 지형 엔진의 일부예요. 길을 찾을 때만 불러와요.
 ## Author: heronoah2nd (original authors: CREDITS.md)
-## Version: 1.5.1
+## Version: 1.6.0
 ## IconTexture: Interface\AddOns\Terrain\icon
 ## Group: Terrain
 ## LoadOnDemand: 1

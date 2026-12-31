@@ -15,6 +15,7 @@
 --   Terrain.WayOut(map, from, done)             the shortest walk out of this cave or building: done(points, yards, wet)
 --   Terrain.Follow(points)                      where am I on this path, and where next?
 --   Terrain.Floors(map, x, y)                   heights of the floors at one spot
+--   Terrain.Height(map, x, y, { npc = id })     height of the floor a creature or an object stands on
 --   Terrain.FromMap(uiMapID, x, y)              zone map spot to world yards
 --   Terrain.Cancel(anything the others returned)
 --
@@ -23,7 +24,7 @@
 -- Every done is called once, on a later frame, never from inside the call. Without a path it is done(nil, reason).
 -- The router and the maps load the first time they are needed, never in combat.
 
-Terrain = { version = 4 }
+Terrain = { version = 5 }
 
 local MAPS = { [0] = true, [1] = true, [2991] = true }
 
@@ -420,6 +421,15 @@ function Terrain.Floors(map, x, y)
   local n = Terrain.Available(map) and engine().SurfacesAt(map, x, y, floors) or 0
   for i = #floors, n + 1, -1 do floors[i] = nil end
   return floors
+end
+
+-- The height of the floor a creature or an object stands on at x, y, or nil when it is not known. who: { npc = id } or { object = id }.
+-- Use it as to.z with to.reach = 10, so that a path ends in the cellar and not on the roof. Answers at once. In combat the first
+-- question about a place can cost a few milliseconds; ask before.
+function Terrain.Height(map, x, y, who)
+  if not Terrain.Available(map) then return end
+  local kind = who.npc and 'npc' or 'object'
+  return engine().HeightOf(map, x, y, kind, who[kind])
 end
 
 -- A spot on a zone map (uiMapID, 0-1, 0-1) in world yards: map, x, y
