@@ -250,6 +250,7 @@ def main():
         if old:
             a, b, c = number(old['version'])
             version = f'{a}.{b + 1}.0' if not fresh or face_mark() != old.get('api') else f'{a}.{b}.{c + 1}'
+            version = old.get('next', version)  # 다음 판 번호를 정해 두었으면 그 번호로 한 번 만든다
         with tempfile.TemporaryDirectory() as tmp:
             src, dst = fetch(tag, tmp), os.path.join(tmp, 'new')
             build(src, dst, tag[1:], version)
