@@ -6,7 +6,7 @@
 ## Notes: Finds paths you can really walk. Other addons use it; it shows nothing by itself.
 ## Notes-koKR: 걸어갈 수 있는 길을 찾아 줘요. 다른 애드온이 쓰는 애드온이라 혼자서는 아무것도 안 보여요.
 ## Author: heronoah2nd (original authors: CREDITS.md)
-## Version: 1.4.0
+## Version: 1.5.0
 ## IconTexture: Interface\AddOns\Terrain\icon
 ## X-License: GPL-3.0-or-later
 

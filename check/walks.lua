@@ -198,6 +198,31 @@ local function stroll(name, map, from, to)
 end
 for _, w in ipairs(WALKS) do stroll(w[1], w[2], { x = w[3][1], y = w[3][2] }, { x = w[4][1], y = w[4][2], z = w[4][3], reach = w[4][3] and 10 }) end
 
+-- opts.water: the walk over water is quicker, its shores are where the map has them, and Follow counts down to them
+local function over(map, a, b, opts) local r; P.Find(map, a, b, function(p, y, w) r = { p, y, w } end, opts)
+  wait(function() for k = 1, #sleeping do if not sleeping[k].off then sleeping[k].fn() end end return r end); return r[1], r[2], r[3] end
+for _, q in ipairs { { 0, 515, 1620, 907, -413 }, { 1, 3550, -5303, 1477, -4863 }, { 1, 754, -4423, 2220, -6224 } } do
+  local from, to = { x = q[2], y = q[3] }, { x = q[4], y = q[5] }
+  local p0, y0, w0 = over(q[1], from, to)
+  local p1, y1, w1 = over(q[1], from, to, { water = true })
+  assert(p0 and p1 and p0 ~= p1, 'water: no path')
+  local t0, t1 = (y0 - w0) / 7 + w0 / 4.7, y1 / 7
+  assert(w1 > 300 and t1 < t0 - 30, 'water: not quicker')
+  local sum, stretches = 0, 0
+  for i = 2, #p1 do local a, b = p1[i - 1], p1[i]
+    if b.water then sum = sum + ((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) ^ .5; if not a.water then stretches = stretches + 1 end end end
+  assert(math.abs(sum - w1) < 1, 'water: yards')
+  local where, seen, last, s = P.Follow(p1), 0, nil, nil
+  local on = 0
+  for i = 2, #p1 do local a, b = p1[i - 1], p1[i]; local d = ((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) ^ .5; local n = math.max(1, math.ceil(d / 2))
+    for k = 1, n do local f = (k - .5) / n; s = where(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f); if s.water == 0 then on = on + d / n end end end
+  assert(math.abs(on - w1) < w1 * 0.05 + 15 and (not s.water or s.wide < 60), ('water: %.0f yards on water, Follow says %.0f'):format(w1, on))
+  local again, _, w2 = over(q[1], from, to, { water = true }); assert(again == p1 and w2 == w1, 'water: not kept')
+  say('  water: %.0f s and %.0f yards of swimming, over water %.0f s and %.0f yards in %d stretches', t0, w0, t1, w1, stretches)
+end
+local off = P.Find(1, { x = 754, y = -4423 }, { x = 2200, y = -6200 }, function() error('called off, but answered') end, { water = true })
+for _ = 1, 3 do pump() end; P.Cancel(off); for _ = 1, 300 do pump(); for k = 1, #sleeping do if not sleeping[k].off then sleeping[k].fn() end end end
+
 -- WayOut: from inside caves, a building and a city below ground to ground without a roof; 'outside' under the sky; called off while it works
 local function wayout(map, x, y, z, off)
   local r, slowest = nil, 0

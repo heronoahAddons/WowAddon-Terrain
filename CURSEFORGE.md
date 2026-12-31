@@ -22,6 +22,7 @@ Polestar finds excellent walking paths, but it is a whole guide addon of about 1
 - Avoids settlements of the other faction and drops that would hurt you.
 - Knows your level: it goes around monsters that are dangerous to you and walks straight past the ones that are not.
 - Leads you out of caves and buildings by the shortest way.
+- Knows the quicker way for someone who can walk on water, so an addon can tell you before you set out.
 
 ## 🥾 하는 일
 
@@ -31,6 +32,7 @@ Polestar finds excellent walking paths, but it is a whole guide addon of about 1
 - 상대 진영 마을과 뛰어내리면 다치는 곳은 피해 가요.
 - 내 레벨을 알고 있어요. 나에게 위험한 몹은 돌아가고, 약한 몹은 그냥 지나가요.
 - 동굴이나 건물 안에서 밖으로 나가는 제일 짧은 길을 알려 줘요.
+- 물 위를 걸을 수 있을 때의 빠른 길도 찾아요. 그래서 다른 애드온이 출발하기 전에 미리 알려 줄 수 있어요.
 
 ## 🧩 For addon authors
 

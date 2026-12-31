@@ -3,7 +3,7 @@
 ## Title-koKR: 지형 엔진 예제
 ## Notes: Put a pin on the map and type /walk. In a cave, type /wayout.
 ## Notes-koKR: 지도에 핀을 찍고 /walk 를 입력해 보세요. 동굴 안에서는 /wayout 을 입력하세요.
-## Version: 1.1.0
+## Version: 1.2.0
 ## Dependencies: Terrain
 ## X-License: GPL-3.0-or-later
 

@@ -10,9 +10,9 @@
 -- Or take the parts:
 --
 --   Terrain.Available(map)                      can paths be found on this continent?
---   Terrain.Find(map, from, to, done)           one path: done(points, yards)
---   Terrain.Nearest(map, from, places, done)    which of many places is the shortest walk? done(index, yards, points)
---   Terrain.WayOut(map, from, done)             the shortest walk out of this cave or building: done(points, yards)
+--   Terrain.Find(map, from, to, done)           one path: done(points, yards, wet)
+--   Terrain.Nearest(map, from, places, done)    which of many places is the shortest walk? done(index, yards, points, wet)
+--   Terrain.WayOut(map, from, done)             the shortest walk out of this cave or building: done(points, yards, wet)
 --   Terrain.Follow(points)                      where am I on this path, and where next?
 --   Terrain.Floors(map, x, y)                   heights of the floors at one spot
 --   Terrain.FromMap(uiMapID, x, y)              zone map spot to world yards
@@ -23,7 +23,7 @@
 -- Every done is called once, on a later frame, never from inside the call. Without a path it is done(nil, reason).
 -- The router and the maps load the first time they are needed, never in combat.
 
-Terrain = { version = 3 }
+Terrain = { version = 4 }
 
 local MAPS = { [0] = true, [1] = true, [2991] = true }
 
@@ -61,6 +61,24 @@ end
 
 local function secret(v) return v == nil or issecretvalue and issecretvalue(v) end
 
+-- Long work is spread over frames: does fn(rest) for a few milliseconds a frame, then calls after(ok, ...). -> a ticker to cancel
+local SLICE = 3
+
+local function spread(fn, after)
+  local stop, ticker = 0, nil
+  local work = coroutine.create(fn)
+  local function rest() if debugprofilestop() > stop then coroutine.yield() end end
+  ticker = C_Timer.NewTicker(0, function()
+    stop = debugprofilestop() + SLICE
+    local ok, a, b = coroutine.resume(work, rest)
+    if ok and coroutine.status(work) ~= 'dead' then return end
+    ticker:Cancel()
+    if not ok then geterrorhandler()(a) end
+    after(ok, a, b)
+  end)
+  return ticker
+end
+
 local function choices(opts)
   local faction = opts and opts.faction or UnitFactionGroup('player')
   -- Monsters far below the player do not attack from afar, so the router walks past them. 0 keeps clear of them all.
@@ -68,7 +86,7 @@ local function choices(opts)
   return {
     profile = (faction == 'Horde' or faction == 'Alliance') and faction or nil,
     style = not (opts and opts.drops) and 'safest' or nil,
-    waterWalking = false, walkLevel = not secret(level) and math.max(0, level) or 0, priceTerrain = true,
+    waterWalking = opts and opts.water and true or false, walkLevel = not secret(level) and math.max(0, level) or 0, priceTerrain = true,
   }
 end
 
@@ -80,7 +98,7 @@ local KEEP, SAME = 8, 3 -- paths kept; a start this close (yards) is the same st
 local kept, open = {}, {}
 
 local function same(e, map, from, to, o)
-  return e.map == map and e.profile == o.profile and e.style == o.style and e.level == o.walkLevel
+  return e.map == map and e.profile == o.profile and e.style == o.style and e.level == o.walkLevel and e.water == o.waterWalking
     and e.tx == to.x and e.ty == to.y and e.tz == to.z and e.reach == to.reach
     and flat(e.fx, e.fy, from.x, from.y) <= SAME
     and (e.fz == from.z or e.fz and from.z and math.abs(e.fz - from.z) <= 1) and true or false
@@ -94,12 +112,26 @@ local function forget(list, e)
   for i = #list, 1, -1 do if list[i] == e then table.remove(list, i) end end
 end
 
--- Finds a path, then calls done(points, yards), or done(nil, reason) when there is none.
+-- How much of a path is over water, in yards. Marks the points that end a stretch over water.
+local function water(points)
+  local wet = 0
+  for i = 2, #points do
+    local p = points[i]
+    if p.cls == 2 then p.water = true end
+    if p.water then wet = wet + flat(points[i - 1].x, points[i - 1].y, p.x, p.y) end
+  end
+  return wet
+end
+
+-- Finds a path, then calls done(points, yards, wet), or done(nil, reason) when there is none.
 -- from, to: { x, y, z }. to.reach: also accept the nearest ground within so many yards of to.z.
 -- points: { x, y, z } from start to goal, shared with everyone who asked: read them, do not change them.
+-- wet: how many of the yards are over water. A point with water = true ends a stretch over water. On foot a player runs 7 yards a
+-- second and swims 4.7, so without water walking the walk takes (yards - wet) / 7 + wet / 4.7 seconds.
 -- A point with rideFrom is where you step off a lift. Terrain.Follow reads all that for you.
 -- opts (all optional): faction = 'Horde' or 'Alliance' (yours if left out); drops = true allows jumps that hurt;
--- level = how strong the walker is (yours if left out), 0 to keep clear of every dangerous spot.
+-- level = how strong the walker is (yours if left out), 0 to keep clear of every dangerous spot; water = true for a player who can walk
+-- on water. Ask with and without it to know how much a spell or a potion would save. Tiring far out at sea is not known here.
 function Terrain.Find(map, from, to, done, opts)
   local job = { done = done }
   if not Terrain.Available(map) then return later(job, nil, 'nodata') end
@@ -108,7 +140,7 @@ function Terrain.Find(map, from, to, done, opts)
   if e then
     table.remove(kept, at)
     kept[#kept + 1] = e
-    return later(job, e.points, e.yards)
+    return later(job, e.points, e.yards, e.wet)
   end
   e = lookup(open, map, from, to, o)
   if e then
@@ -116,30 +148,36 @@ function Terrain.Find(map, from, to, done, opts)
     job.search = e
     return job
   end
-  e = { map = map, profile = o.profile, style = o.style, level = o.walkLevel, fx = from.x, fy = from.y, fz = from.z,
+  e = { map = map, profile = o.profile, style = o.style, level = o.walkLevel, water = o.waterWalking, fx = from.x, fy = from.y, fz = from.z,
     tx = to.x, ty = to.y, tz = to.z, reach = to.reach, jobs = { job } }
   job.search = e
   open[#open + 1] = e
-  e.job = engine().Find(map, { x = from.x, y = from.y, z = from.z }, { x = to.x, y = to.y, z = to.z, reach = to.reach }, function(points, cost)
+  local function answer(points, cost)
     forget(open, e)
     local jobs = e.jobs
-    e.jobs, e.job = nil, nil
+    e.jobs, e.job, e.ticker = nil, nil, nil
     if points then
-      e.points, e.yards = points, length(points)
+      e.points, e.yards, e.wet = points, length(points), water(points)
       kept[#kept + 1] = e
       if #kept > KEEP then table.remove(kept, 1) end
     end
     for _, j in ipairs(jobs) do
       j.search = nil
       if not j.cancelled then
-        if points then call(j.done, points, e.yards) else call(j.done, nil, cost) end
+        if points then call(j.done, points, e.yards, e.wet) else call(j.done, nil, cost) end
       end
     end
+  end
+  e.job = engine().Find(map, { x = from.x, y = from.y, z = from.z }, { x = to.x, y = to.y, z = to.z, reach = to.reach }, function(points, cost)
+    if not points or not o.waterWalking then return answer(points, cost) end
+    e.job = nil
+    e.ticker = spread(function(rest) return engine().Shores(map, points, rest) end, function(ok, shores) answer(ok and shores or points) end)
   end, o)
   return job
 end
 
--- Which of these places is the shortest walk from here? Calls done(index, yards, points): the place, how far it is and the path there.
+-- Which of these places is the shortest walk from here? Calls done(index, yards, points, wet): the place, how far it is, the path there and
+-- how much of it is over water.
 -- One quick search ranks them all, but its figures can be far too short. So the best is walked with Find, and the next one too as long
 -- as it could still be shorter.
 function Terrain.Nearest(map, from, places, done, opts)
@@ -158,18 +196,18 @@ function Terrain.Nearest(map, from, places, done, opts)
       end
     end
     table.sort(order, function(a, b) return least[a] < least[b] end)
-    local at, best, yards, path = 0, nil, nil, nil
+    local at, best, yards, path, wet = 0, nil, nil, nil, nil
     local function try()
       if job.cancelled then return end
       at = at + 1
       local i = order[at]
       if not i or best and least[i] >= yards then
-        if best then call(done, best, yards, path) else call(done, nil, reason or 'unreachable') end
+        if best then call(done, best, yards, path, wet) else call(done, nil, reason or 'unreachable') end
         return
       end
-      job.asking = Terrain.Find(map, start, places[i], function(points, long)
+      job.asking = Terrain.Find(map, start, places[i], function(points, long, over)
         job.asking = nil
-        if points and (not best or long < yards) then best, yards, path = i, long, points end
+        if points and (not best or long < yards) then best, yards, path, wet = i, long, points, over end
         try()
       end, opts)
     end
@@ -178,32 +216,21 @@ function Terrain.Nearest(map, from, places, done, opts)
   return job
 end
 
--- Out of a cave or a building: the shortest walk to open country. Calls done(points, yards), or done(nil, reason):
+-- Out of a cave or a building: the shortest walk to open country. Calls done(points, yards, wet), or done(nil, reason):
 -- 'outside' when there is no roof over that place, 'unreachable' when no way out is known.
 -- from: { x, y, z }. Addons do not know the player's height, so without z the lowest floor with a way out is taken, and where floors
 -- lie over each other that can be another one than the player's. On the hill above a cave it finds the way out of the cave.
 -- Hand points to Terrain.Follow to lead the player.
-local SLICE = 3 -- milliseconds of work in one frame
-
 function Terrain.WayOut(map, from, done, opts)
   local job = { done = done }
   if not Terrain.Available(map) then return later(job, nil, 'nodata') end
-  local x, y, z, stop = from.x, from.y, from.z, 0
-  local work = coroutine.create(function()
-    return engine().WaysOut(map, x, y, z, function() if debugprofilestop() > stop then coroutine.yield() end end)
-  end)
-  job.ticker = C_Timer.NewTicker(0, function()
-    stop = debugprofilestop() + SLICE
-    local ok, ways, more = coroutine.resume(work)
-    if ok and coroutine.status(work) ~= 'dead' then return end
-    job.ticker:Cancel()
-    job.ticker = nil
-    if not ok then geterrorhandler()(ways) end
+  local x, y, z = from.x, from.y, from.z
+  job.ticker = spread(function(rest) return engine().WaysOut(map, x, y, z, rest) end, function(ok, ways, more)
     if not ok or not ways then return call(done, nil, ok and more or 'error') end
     for i = #ways, 9, -1 do ways[i] = nil end
-    job.asking = Terrain.Nearest(map, { x = x, y = y, z = more }, ways, function(i, yards, points)
+    job.asking = Terrain.Nearest(map, { x = x, y = y, z = more }, ways, function(i, yards, points, wet)
       job.asking = nil
-      if i then call(done, points, yards) else call(done, nil, yards) end
+      if i then call(done, points, yards, wet) else call(done, nil, yards) end
     end, opts)
   end)
   return job
@@ -223,6 +250,7 @@ function Terrain.Cancel(job)
     if #e.jobs == 0 then
       forget(open, e)
       if e.job then engine().Cancel(e.job) end
+      if e.ticker then e.ticker:Cancel() end
     end
   end
 end
@@ -232,6 +260,7 @@ end
 local AHEAD = 30              -- the spot to walk towards is this far ahead on the path (yards)
 local NEAR, ON_PATH = 25, 8   -- look this far along the path first; closer to it than this is on it
 local BACK, FAR = 5, 40       -- points looked at behind and ahead when the player is not on the near part
+local ISLET = 5               -- land narrower than this does not end a stretch over water (yards)
 local BOARD, DROP = 12, 4     -- this close to a lift is at the lift; a smaller ledge is not a drop (yards)
 local PAST = 40               -- how much of the path beyond a lift to compare with the part before it (yards)
 
@@ -263,6 +292,7 @@ end
 --       index       the point of the path nearest to the player
 --       hop         the next lift or drop, or nil: { lift = true or false, up, high, away, ride }
 --                   high: yards up or down, away: yards until it, ride: seconds a lift takes, when known
+--       water, wide the next stretch over water: yards until it (0 on it) and how far it goes on. nil when no more is to come
 -- The same step table is used again on every call.
 function Terrain.Follow(points)
   local n, rest, hops = #points, {}, {}
@@ -276,6 +306,13 @@ function Terrain.Follow(points)
         ride = type(b.boarding) == 'table' and tonumber(b.boarding.ride) or nil }
     elseif dz and b.cls == 4 and -dz > DROP then
       hops[#hops + 1] = { at = i - 1, lift = false, up = false, high = -dz }
+    end
+  end
+  local seas, sea = {}, 1 -- stretches over water, as yards left at their start and at their end
+  for i = 2, n do
+    if points[i].water then
+      local last = seas[#seas]
+      if last and last[2] - rest[i - 1] <= ISLET then last[2] = rest[i] else seas[#seas + 1] = { rest[i - 1], rest[i] } end
     end
   end
   local step, at, next, first, height = {}, 1, 1, 1, nil
@@ -318,6 +355,10 @@ function Terrain.Follow(points)
     while to < stop and left - rest[to] < AHEAD do to = to + 1 end
     local aim = points[to]
     step.x, step.y, step.z, step.left, step.off, step.here, step.index = aim.x, aim.y, aim.z, left + off, off, h, i
+    while sea > 1 and seas[sea - 1][2] < left do sea = sea - 1 end
+    while seas[sea] and seas[sea][2] >= left do sea = sea + 1 end
+    local s = seas[sea]
+    step.water, step.wide = s and math.max(0, left - s[1]), s and math.min(left, s[1]) - s[2]
     if hop then hop.away = math.max(0, left - rest[hop.at]) + off end
     step.hop = hop
     return step
