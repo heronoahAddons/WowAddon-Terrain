@@ -317,6 +317,13 @@ do
     BOX.C_Map = { GetAreaInfo = q[1] }
     is(walk(1, cross, ratchet, { faction = 'Alliance', level = 10 + k })[4], q[2] .. ' 380 start', 'town: name')
   end
+  -- a fault while the names are looked up costs the names, not the path
+  local handler, heard = BOX.geterrorhandler, 0
+  BOX.geterrorhandler = function() return function() heard = heard + 1 end end
+  BOX.C_Map = { GetAreaInfo = function() error('no names') end }
+  local bare = walk(1, cross, ratchet, { faction = 'Alliance', level = 14 })
+  BOX.geterrorhandler = handler
+  assert(bare[1] and heard == 1, 'town: a fault lost the path'); is(bare[4], '', 'town: fault')
   BOX.C_Map = nil
   -- against the ground: every few yards along the path, which town is here?
   for _, q in ipairs { { 1, 315, -4692, -2321, -378 }, { 0, 2269, 244, -600, -600 }, { 1, -1277, 122, -441, -2596 }, { 0, -4204, -2336, -4694, -2826 } } do

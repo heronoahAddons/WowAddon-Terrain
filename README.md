@@ -82,13 +82,13 @@ end)
 ```lua
 Terrain.Find(map, from, to, function(points, yards, wet, towns)
   if not points then return end
-  for _, town in ipairs(towns) do
+  for _, town in ipairs(towns or {}) do
     print('This path goes through ' .. town.name)
   end
 end)
 ```
 
-Paths keep away from the other faction's towns, but they still go through one when there is no other way or the way round is far too long. A town here is a set of circles of 25 to 50 yards around its guards and people, not the whole zone.
+Paths keep away from the other faction's towns, but they still go through one when there is no other way or the way round is far too long. A town here is a set of circles of 25 to 50 yards around its guards and people, not the whole zone. `towns` came with 1.14 (`Terrain.version` 6): an older Terrain gives `nil`.
 
 **Water.** `wet` is how many of the yards are over water. A player runs 7 yards a second and swims 4.7, so ask with and without `water = true` and compare:
 

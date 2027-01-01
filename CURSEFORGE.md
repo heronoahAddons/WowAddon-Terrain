@@ -61,7 +61,7 @@ Terrain.Cancel(guide)   -- stop
 ```lua
 Terrain.Find(map, from, to, function(points, yards, wet, towns)
   if not points then return end
-  for _, town in ipairs(towns) do
+  for _, town in ipairs(towns or {}) do
     print('This path goes through ' .. town.name)
   end
 end)
@@ -106,7 +106,7 @@ Paths keep away from the other faction's towns, but they still go through one wh
 ```lua
 Terrain.Find(map, from, to, function(points, yards, wet, towns)
   if not points then return end
-  for _, town in ipairs(towns) do
+  for _, town in ipairs(towns or {}) do
     print('이 길은 ' .. town.name .. ' 마을을 지나가요')
   end
 end)

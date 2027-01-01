@@ -82,13 +82,13 @@ end)
 ```lua
 Terrain.Find(map, from, to, function(points, yards, wet, towns)
   if not points then return end
-  for _, town in ipairs(towns) do
+  for _, town in ipairs(towns or {}) do
     print('이 길은 ' .. town.name .. ' 마을을 지나가요')
   end
 end)
 ```
 
-길은 상대 진영 마을을 피해 가지만, 다른 길이 없거나 돌아가는 길이 너무 멀면 그래도 지나가요. 여기서 마을은 지역 전체가 아니라 경비병과 사람들 둘레에 그린 반지름 25~50야드 원들이에요.
+길은 상대 진영 마을을 피해 가지만, 다른 길이 없거나 돌아가는 길이 너무 멀면 그래도 지나가요. 여기서 마을은 지역 전체가 아니라 경비병과 사람들 둘레에 그린 반지름 25~50야드 원들이에요. `towns`는 1.14(`Terrain.version` 6)부터 있어요. 그전 Terrain에서는 `nil`이에요.
 
 **물**: `wet`은 길에서 물을 건너는 거리예요. 1초에 달리면 7야드, 헤엄치면 4.7야드를 가요. `water = true`를 넣은 길과 안 넣은 길을 견주면, 출발하기 전에 물 위를 걷는 주문이나 물약이 얼마나 빠른지 알려 줄 수 있어요. 계산하는 예는 [영어 안내서](README.md)에 있어요.
 
