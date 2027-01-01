@@ -192,7 +192,9 @@ function Terrain.Find(map, from, to, done, opts)
     e.jobs, e.job, e.ticker = nil, nil, nil
     if points then
       e.points, e.yards, e.wet = points, length(points), water(points)
-      e.towns = townsOn(map, e.profile, hubs, points[1], e.tx, e.ty)
+      local ok, towns = pcall(townsOn, map, e.profile, hubs, points[1], e.tx, e.ty)
+      if not ok then geterrorhandler()(towns) end -- never lose the path over this
+      e.towns = ok and towns or {}
       kept[#kept + 1] = e
       if #kept > KEEP then table.remove(kept, 1) end
     end
