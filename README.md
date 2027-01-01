@@ -94,7 +94,7 @@ end)
 
 - `points` and `step` are shared or used again. Read them, do not change them, and copy what you want to keep.
 - Callbacks come on a later frame, never inside the call.
-- Maps load the first time a path is asked for, never in combat. Ask for the first time in combat and `Available` is `false`.
+- Maps load the first time a path is asked for, never in combat. Ask for the first time in combat and `Available` is `false`; a `Guide` started then begins when the fight is over.
 - Paths cover walking and lifts. Flights and boats are up to you.
 - `WayOut` was asked in 115 caves and found a way out of 108. In most of the others that floor is joined to nothing in the maps. Addons cannot know the player's height, so where floors lie over each other it may start from another floor. Give `z` if you know it.
 - `Height` was tried on 3,600 places with floors over each other: it named the right floor in 93 of 100, the wrong one in fewer than 1, and gave `nil` for the rest.
@@ -109,7 +109,7 @@ Use it, change it, send it back. That is what the licence is for.
 - **A change to the functions**: edit the files in `api/` and open a pull request. The `Terrain*` folders are made by `update.py`, so do not edit them by hand.
 - **A path that is wrong**: the maps and the path finding come from [Polestar](https://github.com/Polestar-Guides/polestar). A fix there reaches everyone, and Terrain picks it up with the next release.
 
-`python3 update.py --force` fetches the Polestar release, rebuilds the folders and runs the checks in `check/`. It needs `lua` 5.4 and the GitHub CLI `gh`.
+After a change in `api/`, `python3 update.py` alone fetches the Polestar release, rebuilds the folders and runs the checks in `check/`. It does the same when Polestar has a new release, and `--force` does it when nothing changed. It needs `lua` 5.4 and the GitHub CLI `gh`.
 
 ## Licence and thanks
 

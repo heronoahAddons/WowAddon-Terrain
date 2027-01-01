@@ -162,8 +162,8 @@ function Terrain.Find(map, from, to, done, opts)
       kept[#kept + 1] = e
       if #kept > KEEP then table.remove(kept, 1) end
     end
+    for _, j in ipairs(jobs) do j.search = nil end -- before any callback: one may cancel another
     for _, j in ipairs(jobs) do
-      j.search = nil
       if not j.cancelled then
         if points then call(j.done, points, e.yards, e.wet) else call(j.done, nil, cost) end
       end
@@ -378,6 +378,7 @@ local AGAIN, RETRY = 3, 30      -- seconds before looking for a new path after l
 function Terrain.Guide(map, to, onStep, opts)
   local guide = {}
   local where, path, wait, told = nil, nil, 0, nil
+  local fought = false -- found nothing when asked in combat: ask again as soon as it is over
 
   local function none(why)
     if told == why then return end
@@ -389,16 +390,18 @@ function Terrain.Guide(map, to, onStep, opts)
     local x, y, _, here = UnitPosition('player')
     if secret(x) or secret(y) or secret(here) or here ~= map then return none('otherplace') end
     local step = where and where(x, y)
+    if fought and not InCombatLockdown() then fought, wait = false, 0 end
     if (not step or step.off > OFF_PATH) and not guide.asking and GetTime() >= wait then
       if not step then none('finding') end
       if guide.cancelled then return end
       wait = GetTime() + AGAIN
+      local fighting = InCombatLockdown() -- the answer comes later, when the fight may be over
       guide.asking = Terrain.Find(map, { x = x, y = y }, to, function(points, why)
         guide.asking = nil
         if points then
           path, where = points, Terrain.Follow(points)
         else
-          wait = GetTime() + RETRY
+          wait, fought = GetTime() + RETRY, fighting
           if not where then none(why) end
         end
       end, opts)

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Brings Terrain up to date with the newest release of the router and maps it is made from (GPL-3.0-or-later).
 
-  python3 update.py             look for a new release; if there is one, fetch it, convert it, check it
-  python3 update.py --look      only say whether there is a new release
+  python3 update.py             look for a new release or a change in api/; if there is one, fetch, convert, check
+  python3 update.py --look      only say whether there is a new release or a change in api/
   python3 update.py --force     convert the newest release again even when Terrain already has it
   python3 update.py --minor     with one of the others: a new minor version, for changes that addons calling Terrain must follow
   python3 update.py --install   the same as the first, then copy Terrain into the game (the game must be closed)
@@ -244,9 +244,11 @@ def main():
     old = json.load(open(STATE, encoding='utf-8')) if os.path.isfile(STATE) else {}
     tag = newest()
     fresh = tag[1:] == old.get('source')
-    print(f'Terrain {old.get("version", "없음")} (폴스타 {old.get("source", "-")}) / 폴스타 정식 버전 {tag[1:]}: ' + ('새 것이 없습니다.' if fresh else '새 버전이 있습니다.'))
+    edited = fresh and old.get('api') != face_mark()  # 폴스타는 그대로여도 우리 파일을 고쳤으면 다시 만든다
+    news = '새 것은 없지만 api/ 가 바뀌어 다시 만들어야 합니다.' if edited else '새 것이 없습니다.' if fresh else '새 버전이 있습니다.'
+    print(f'Terrain {old.get("version", "없음")} (폴스타 {old.get("source", "-")}) / 폴스타 정식 버전 {tag[1:]}: {news}')
     if '--look' in sys.argv: return
-    if not fresh or '--force' in sys.argv:
+    if not fresh or edited or '--force' in sys.argv:
         version = '1.0.0'
         if old:
             a, b, c = number(old['version'])

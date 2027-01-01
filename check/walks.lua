@@ -119,6 +119,12 @@ get(1, a, b, { drops = true }); assert(searches == 3, 'other choices reused')
 -- the last one to cancel stops the search, and the next question starts a new one
 P.Cancel(P.Find(1, a, { x = -900, y = -3700 }, function() gone = true end)); for _ = 1, 50 do pump() end
 assert(not gone and searches == 4, 'cancel'); assert(get(1, a, { x = -900, y = -3700 }) and searches == 5, 'after cancel')
+-- the first to be answered cancels another who shares the search: no error, the first runs to its end, the third is still answered
+local other, whole, third
+P.Find(1, a, { x = -600, y = -2750 }, function() P.Cancel(other); whole = true end)
+other = P.Find(1, a, { x = -600, y = -2750 }, function() gone = true end)
+P.Find(1, a, { x = -600, y = -2750 }, function(p) third = p end)
+wait(function() return third end); assert(whole and not gone, 'cancelled from a callback')
 -- the player's level: a new level is a new question, opts.level wins, and strong players get shorter walks
 searches = 0
 local far = { { 0, -441, -2596 }, { 0, 1629, -4373 }, { 0, -2321, -378 }, { 0, 315, -4692 }, { 0, -1277, 122 } }
@@ -283,3 +289,23 @@ ME.map = 0; go(1); assert(not step and why == 'otherplace')
 ME.map = 1; go(2); assert(step, 'did not come back')
 P.Cancel(g); local c = count; go(5); assert(count == c and tick.off, 'still going')
 say('guide: led all the way, %d searches', searches)
+
+-- Guide in combat, before the router is loaded: asks once, and again as soon as the fight is over, also when it ended before the answer.
+-- Finding nothing out of combat still waits half a minute.
+local router, calm, asks, plain = BOX.Terrain_NavEngine, BOX.InCombatLockdown, 0, P.Find
+local function fight() return true end
+P.Find = function(...) asks = asks + 1; return plain(...) end
+local function blind(combat)
+  BOX.Terrain_NavEngine, BOX.InCombatLockdown = nil, combat
+  ME.x, ME.y, ME.map, step, why, asks = -441, -2596, 1, nil, nil, 0
+  g = P.Guide(1, { x = -1200, y = -3100 }, function(s, w) step, why = s, w end)
+  tick = sleeping[#sleeping]
+  tick.fn(); assert(asks == 1, 'did not ask')
+end
+local function over() BOX.Terrain_NavEngine, BOX.InCombatLockdown = router, calm; go(20) end
+blind(fight); go(50); assert(why == 'nodata' and asks == 1, 'combat: asked ' .. asks .. ' times')
+over(); assert(step, 'combat: still waiting after the fight'); P.Cancel(g)
+blind(fight); over(); assert(step, 'combat over before the answer: still waiting'); P.Cancel(g)
+blind(calm); go(250); assert(why == 'nodata' and asks == 1, 'no path: did not wait'); go(70); assert(asks == 2, 'no path: never asked again')
+BOX.Terrain_NavEngine, P.Find = router, plain; P.Cancel(g)
+say('guide: goes on as soon as the fight is over')
