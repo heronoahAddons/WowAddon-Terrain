@@ -10,9 +10,9 @@
 -- Or take the parts:
 --
 --   Terrain.Available(map)                      can paths be found on this continent?
---   Terrain.Find(map, from, to, done)           one path: done(points, yards, wet)
---   Terrain.Nearest(map, from, places, done)    which of many places is the shortest walk? done(index, yards, points, wet)
---   Terrain.WayOut(map, from, done)             the shortest walk out of this cave or building: done(points, yards, wet)
+--   Terrain.Find(map, from, to, done)           one path: done(points, yards, wet, towns)
+--   Terrain.Nearest(map, from, places, done)    which of many places is the shortest walk? done(index, yards, points, wet, towns)
+--   Terrain.WayOut(map, from, done)             the shortest walk out of this cave or building: done(points, yards, wet, towns)
 --   Terrain.Follow(points)                      where am I on this path, and where next?
 --   Terrain.Floors(map, x, y)                   heights of the floors at one spot
 --   Terrain.Height(map, x, y, { npc = id })     height of the floor a creature or an object stands on
@@ -24,7 +24,7 @@
 -- Every done is called once, on a later frame, never from inside the call. Without a path it is done(nil, reason).
 -- The router and the maps load the first time they are needed, never in combat.
 
-Terrain = { version = 5 }
+Terrain = { version = 6 }
 
 local MAPS = { [0] = true, [1] = true, [2991] = true }
 
@@ -124,12 +124,44 @@ local function water(points)
   return wet
 end
 
--- Finds a path, then calls done(points, yards, wet), or done(nil, reason) when there is none.
+-- The towns of the other faction a walk goes through, in path order. hubs: what the router met on the way, nil when the walk
+-- stayed indoors. Where the walk starts and where it was asked to go are looked at too: a path can end just outside a town.
+local function townsOn(map, profile, hubs, first, tx, ty)
+  local router, towns, named = Terrain_NavEngine, {}, {}
+  local function add(english, area)
+    local name = C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(area)
+    if type(name) ~= 'string' or name == '' then name = english end
+    local town = named[name] -- the router has one town in several pieces
+    if not town then
+      town = { name = name, area = area }
+      named[name], towns[#towns + 1] = town, town
+    end
+    return town
+  end
+  local function at(x, y)
+    local id, english = router.HubAt(map, x, y, profile)
+    if not id then return end
+    for _, hub in ipairs(TerrainPathData[map].hubs) do
+      if hub.id == id then return add(english, hub.areaId) end
+    end
+  end
+  local town = at(first.x, first.y)
+  if town then town.start = true end
+  for _, hub in ipairs(hubs or {}) do add(hub.name, hub.areaId) end
+  town = at(tx, ty)
+  if town then town.goal = true end
+  return towns
+end
+
+-- Finds a path, then calls done(points, yards, wet, towns), or done(nil, reason) when there is none.
 -- from, to: { x, y, z }. to.reach: also accept the nearest ground within so many yards of to.z.
 -- points: { x, y, z } from start to goal, shared with everyone who asked: read them, do not change them.
 -- wet: how many of the yards are over water. A point with water = true ends a stretch over water. On foot a player runs 7 yards a
 -- second and swims 4.7, so without water walking the walk takes (yards - wet) / 7 + wet / 4.7 seconds.
 -- A point with rideFrom is where you step off a lift. Terrain.Follow reads all that for you.
+-- towns: the towns of the other faction the path goes through, in order, empty when there are none: { name, area, start, goal }.
+-- name is in the client's language, area its areaId. start = true: the walk begins inside it. goal = true: to lies inside it.
+-- A town is the ground around its guards and people, not the whole zone. Shared like points: read only.
 -- opts (all optional): faction = 'Horde' or 'Alliance' (yours if left out); drops = true allows jumps that hurt;
 -- level = how strong the walker is (yours if left out), 0 to keep clear of every dangerous spot; water = true for a player who can walk
 -- on water. Ask with and without it to know how much a spell or a potion would save. Tiring far out at sea is not known here.
@@ -141,7 +173,7 @@ function Terrain.Find(map, from, to, done, opts)
   if e then
     table.remove(kept, at)
     kept[#kept + 1] = e
-    return later(job, e.points, e.yards, e.wet)
+    return later(job, e.points, e.yards, e.wet, e.towns)
   end
   e = lookup(open, map, from, to, o)
   if e then
@@ -153,23 +185,26 @@ function Terrain.Find(map, from, to, done, opts)
     tx = to.x, ty = to.y, tz = to.z, reach = to.reach, jobs = { job } }
   job.search = e
   open[#open + 1] = e
+  local hubs
   local function answer(points, cost)
     forget(open, e)
     local jobs = e.jobs
     e.jobs, e.job, e.ticker = nil, nil, nil
     if points then
       e.points, e.yards, e.wet = points, length(points), water(points)
+      e.towns = townsOn(map, e.profile, hubs, points[1], e.tx, e.ty)
       kept[#kept + 1] = e
       if #kept > KEEP then table.remove(kept, 1) end
     end
     for _, j in ipairs(jobs) do j.search = nil end -- before any callback: one may cancel another
     for _, j in ipairs(jobs) do
       if not j.cancelled then
-        if points then call(j.done, points, e.yards, e.wet) else call(j.done, nil, cost) end
+        if points then call(j.done, points, e.yards, e.wet, e.towns) else call(j.done, nil, cost) end
       end
     end
   end
-  e.job = engine().Find(map, { x = from.x, y = from.y, z = from.z }, { x = to.x, y = to.y, z = to.z, reach = to.reach }, function(points, cost)
+  e.job = engine().Find(map, { x = from.x, y = from.y, z = from.z }, { x = to.x, y = to.y, z = to.z, reach = to.reach }, function(points, cost, found)
+    hubs = found and found.hubs
     if not points or not o.waterWalking then return answer(points, cost) end
     e.job = nil
     e.ticker = spread(function(rest) return engine().Shores(map, points, rest) end, function(ok, shores) answer(ok and shores or points) end)
@@ -177,8 +212,8 @@ function Terrain.Find(map, from, to, done, opts)
   return job
 end
 
--- Which of these places is the shortest walk from here? Calls done(index, yards, points, wet): the place, how far it is, the path there and
--- how much of it is over water.
+-- Which of these places is the shortest walk from here? Calls done(index, yards, points, wet, towns): the place, how far it is, the
+-- path there, how much of it is over water and the other faction's towns on it, as from Terrain.Find.
 -- One quick search ranks them all, but its figures can be far too short. So the best is walked with Find, and the next one too as long
 -- as it could still be shorter.
 function Terrain.Nearest(map, from, places, done, opts)
@@ -197,18 +232,18 @@ function Terrain.Nearest(map, from, places, done, opts)
       end
     end
     table.sort(order, function(a, b) return least[a] < least[b] end)
-    local at, best, yards, path, wet = 0, nil, nil, nil, nil
+    local at, best, yards, path, wet, towns = 0, nil, nil, nil, nil, nil
     local function try()
       if job.cancelled then return end
       at = at + 1
       local i = order[at]
       if not i or best and least[i] >= yards then
-        if best then call(done, best, yards, path, wet) else call(done, nil, reason or 'unreachable') end
+        if best then call(done, best, yards, path, wet, towns) else call(done, nil, reason or 'unreachable') end
         return
       end
-      job.asking = Terrain.Find(map, start, places[i], function(points, long, over)
+      job.asking = Terrain.Find(map, start, places[i], function(points, long, over, met)
         job.asking = nil
-        if points and (not best or long < yards) then best, yards, path, wet = i, long, points, over end
+        if points and (not best or long < yards) then best, yards, path, wet, towns = i, long, points, over, met end
         try()
       end, opts)
     end
@@ -217,7 +252,7 @@ function Terrain.Nearest(map, from, places, done, opts)
   return job
 end
 
--- Out of a cave or a building: the shortest walk to open country. Calls done(points, yards, wet), or done(nil, reason):
+-- Out of a cave or a building: the shortest walk to open country. Calls done(points, yards, wet, towns), or done(nil, reason):
 -- 'outside' when there is no roof over that place, 'unreachable' when no way out is known.
 -- from: { x, y, z }. Addons do not know the player's height, so without z the lowest floor with a way out is taken, and where floors
 -- lie over each other that can be another one than the player's. On the hill above a cave it finds the way out of the cave.
@@ -229,9 +264,9 @@ function Terrain.WayOut(map, from, done, opts)
   job.ticker = spread(function(rest) return engine().WaysOut(map, x, y, z, rest) end, function(ok, ways, more)
     if not ok or not ways then return call(done, nil, ok and more or 'error') end
     for i = #ways, 9, -1 do ways[i] = nil end
-    job.asking = Terrain.Nearest(map, { x = x, y = y, z = more }, ways, function(i, yards, points, wet)
+    job.asking = Terrain.Nearest(map, { x = x, y = y, z = more }, ways, function(i, yards, points, wet, towns)
       job.asking = nil
-      if i then call(done, points, yards, wet) else call(done, nil, yards) end
+      if i then call(done, points, yards, wet, towns) else call(done, nil, yards) end
     end, opts)
   end)
   return job
