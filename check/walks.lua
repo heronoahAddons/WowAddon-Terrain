@@ -267,6 +267,81 @@ local pts, why = wayout(1, -441, -2596); assert(not pts and why == 'outside', 'a
 pts, why = wayout(99, 0, 0); assert(not pts and why == 'nodata')
 assert(not wayout(0, 1586, 239, -52, true), 'WayOut called off, but answered')
 
+-- The other faction's towns: the fourth value says which a path goes through, and whether it starts or ends in one. The path is not changed.
+do
+  local function ans(start)
+    local r; start(function(...) r = { ... } end)
+    wait(function() for k = 1, #sleeping do if not sleeping[k].off then sleeping[k].fn() end end return r end)
+    return r
+  end
+  local function walk(map, a, b, opts) return ans(function(d) P.Find(map, a, b, d, opts) end) end
+  local function told(towns)
+    local o = {}
+    for i, t in ipairs(towns) do o[i] = t.name .. ' ' .. t.area .. (t.start and ' start' or '') .. (t.goal and ' goal' or '') end
+    return table.concat(o, ', ')
+  end
+  local function is(towns, want, what) assert(type(towns) == 'table' and told(towns) == want, what .. ': ' .. (towns and told(towns) or 'no towns')) end
+  local function ally() return { faction = 'Alliance' } end
+  local cross, ratchet = { x = -441, y = -2596 }, { x = -956, y = -3754 }
+  local r = walk(1, cross, ratchet, ally())
+  is(r[4], 'The Crossroads 380 start', 'town: start')
+  local own = walk(1, cross, ratchet)
+  is(own[4], '', 'town: my own'); assert(r[1] ~= own[1], 'town: factions share a path')
+  local back = walk(1, ratchet, cross, ally())
+  is(back[4], 'The Crossroads 380 goal', 'town: goal')
+  is(walk(1, { x = -522, y = -4442 }, { x = -732, y = -4652 }, ally())[4], 'Valley of Trials 363', 'town: passing')
+  -- four pieces of one town come out as one
+  is(walk(0, { x = -4204, y = -2336 }, { x = -4694, y = -2826 })[4], 'Dun Algaz 836', 'town: pieces')
+  -- a walk that stays indoors has no list from the router
+  is(walk(0, { x = -4848, y = -883, z = 501.66 }, { x = -4841, y = -861, z = 501.9 })[4], 'Ironforge 1537 start goal', 'town: indoors')
+  -- kept, and asked twice at once
+  local again = walk(1, cross, ratchet, ally())
+  assert(again[1] == r[1] and again[4] == r[4], 'town: not kept')
+  local two = {}
+  for i = 1, 2 do P.Find(1, { x = -445, y = -2600 }, ratchet, function(_, _, _, t) two[i] = t end, { faction = 'Alliance', level = 2 }) end
+  wait(function() return two[1] and two[2] end); assert(two[1] == two[2], 'town: not shared')
+  is(two[1], 'The Crossroads 380 start', 'town: shared')
+  local wade = walk(1, cross, ratchet, { faction = 'Alliance', water = true })
+  is(wade[4], 'The Crossroads 380 start', 'town: water')
+  local near = ans(function(d) P.Nearest(1, cross, { ratchet, { x = 315, y = -4692 } }, d, ally()) end)
+  assert(near[1] == 1, 'town: nearest'); is(near[5], 'The Crossroads 380 start', 'town: Nearest')
+  local out = ans(function(d) P.WayOut(0, { x = -9462, y = 16, z = 57 }, d) end)
+  is(out[4], 'Goldshire 87 start goal', 'town: WayOut')
+  -- no faction, and no path
+  BOX.UnitFactionGroup = function() return 'Neutral' end
+  is(walk(1, { x = -449, y = -2604 }, ratchet)[4], '', 'town: no faction')
+  BOX.UnitFactionGroup = UnitFactionGroup
+  assert(walk(99, cross, ratchet)[4] == nil, 'town: towns without a path')
+  -- the client's name when it has one
+  for k, q in ipairs { { function(id) return 'area ' .. id end, 'area 380' }, { function() end, 'The Crossroads' }, { function() return '' end, 'The Crossroads' } } do
+    BOX.C_Map = { GetAreaInfo = q[1] }
+    is(walk(1, cross, ratchet, { faction = 'Alliance', level = 10 + k })[4], q[2] .. ' 380 start', 'town: name')
+  end
+  BOX.C_Map = nil
+  -- against the ground: every few yards along the path, which town is here?
+  for _, q in ipairs { { 1, 315, -4692, -2321, -378 }, { 0, 2269, 244, -600, -600 }, { 1, -1277, 122, -441, -2596 }, { 0, -4204, -2336, -4694, -2826 } } do
+    for _, faction in ipairs { 'Alliance', 'Horde' } do
+      local res = walk(q[1], { x = q[2], y = q[3] }, { x = q[4], y = q[5] }, { faction = faction })
+      local pts, towns, there, listed = res[1], res[4], {}, {}
+      assert(pts, 'town: no path')
+      for i = 2, #pts do
+        local u, v = pts[i - 1], pts[i]
+        local n = v.rideFrom == u and 0 or math.max(1, math.ceil(((v.x - u.x) ^ 2 + (v.y - u.y) ^ 2) ^ .5 / 4))
+        for k = 0, n do
+          local f = n > 0 and k / n or 1
+          local _, name = BOX.Terrain_NavEngine.HubAt(q[1], u.x + (v.x - u.x) * f, u.y + (v.y - u.y) * f, faction)
+          if name then there[name] = true end
+        end
+      end
+      for _, t in ipairs(towns) do assert(not listed[t.name], 'town: twice'); listed[t.name] = true end
+      for name in pairs(there) do assert(listed[name], 'town: missed ' .. name) end
+      -- a path that only clips the edge of a town can slip between two looks
+      for name in pairs(listed) do if not there[name] then say('  town listed but not seen on the way: %s', name) end end
+    end
+  end
+  say('towns: told')
+end
+
 -- Guide: finds, leads, finds again after the player leaves the path, says so on another continent, and stops
 searches = 0
 ME.x, ME.y, ME.map = -441, -2596, 1

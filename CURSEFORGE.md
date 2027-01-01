@@ -21,6 +21,7 @@ Polestar finds excellent walking paths, but it is a whole guide addon of about 1
 - **From 1.5:** knows your level. It goes around monsters that are dangerous to you and walks straight past the ones that are not.
 - **From 1.5:** leads you out of caves and buildings by the shortest way.
 - **From 1.5:** knows the quicker way for someone who can walk on water, so an addon can tell you before you set out.
+- **From 1.14:** knows which towns of the other faction a path goes through, so an addon can tell you before you set out.
 
 ## 🥾 하는 일
 
@@ -31,6 +32,7 @@ Polestar finds excellent walking paths, but it is a whole guide addon of about 1
 - **1.5부터:** 내 레벨을 알고 있어요. 나에게 위험한 몹은 돌아가고, 약한 몹은 그냥 지나가요.
 - **1.5부터:** 동굴이나 건물 안에서 밖으로 나가는 제일 짧은 길을 알려 줘요.
 - **1.5부터:** 물 위를 걸을 수 있을 때의 빠른 길도 찾아요. 그래서 다른 애드온이 출발하기 전에 미리 알려 줄 수 있어요.
+- **1.14부터:** 길이 어느 상대 진영 마을을 지나가는지 알아요. 그래서 다른 애드온이 출발하기 전에 미리 알려 줄 수 있어요.
 
 ## 🧩 Functions for your addon
 
@@ -49,10 +51,23 @@ Terrain.Cancel(guide)   -- stop
 
 **Ask for a path**
 
-- `Terrain.Find(map, from, to, done)` → `done(points, yards, wet)`: one path, its length, and how much of it is over water.
-- `Terrain.Nearest(map, from, places, done)` → `done(index, yards, points)`: which of these places is the shortest walk?
-- `Terrain.WayOut(map, from, done)` → `done(points, yards)`: the shortest walk out of a cave or a building. From 1.5.
+- `Terrain.Find(map, from, to, done)` → `done(points, yards, wet, towns)`: one path, its length, how much of it is over water, and the other faction's towns on it.
+- `Terrain.Nearest(map, from, places, done)` → `done(index, yards, points, wet, towns)`: which of these places is the shortest walk?
+- `Terrain.WayOut(map, from, done)` → `done(points, yards, wet, towns)`: the shortest walk out of a cave or a building. From 1.5.
 - `Terrain.Follow(points)` → `where(x, y)`: where the player is on a path, and where to go next.
+
+**The other faction's towns** (from 1.14): `towns` is a list in path order, empty when there are none. Each entry is `{ name, area, start, goal }`: `name` is in your client's language, `area` is its areaId, `start = true` means the walk begins inside it, and `goal = true` means the place you asked for lies inside it (for `WayOut`, the end of the way out).
+
+```lua
+Terrain.Find(map, from, to, function(points, yards, wet, towns)
+  if not points then return end
+  for _, town in ipairs(towns) do
+    print('This path goes through ' .. town.name)
+  end
+end)
+```
+
+Paths keep away from the other faction's towns, but they still go through one when there is no other way or the way round is far too long. A town here is a set of circles of 25 to 50 yards around its guards and people, not the whole zone.
 
 **Ask about a place**
 
@@ -81,10 +96,23 @@ Terrain.Cancel(guide)   -- stop
 
 **길 묻기**
 
-- `Terrain.Find(map, from, to, done)`: 길 하나와 그 거리, 물을 건너는 거리를 알려 줘요.
-- `Terrain.Nearest(map, from, places, done)`: 여러 곳 가운데 걸어서 제일 가까운 곳을 골라요.
-- `Terrain.WayOut(map, from, done)`: 동굴이나 건물에서 나가는 제일 짧은 길을 찾아요. 1.5부터 돼요.
+- `Terrain.Find(map, from, to, done)` → `done(points, yards, wet, towns)`: 길 하나와 그 거리, 물을 건너는 거리, 지나가는 상대 진영 마을을 알려 줘요.
+- `Terrain.Nearest(map, from, places, done)` → `done(index, yards, points, wet, towns)`: 여러 곳 가운데 걸어서 제일 가까운 곳을 골라요.
+- `Terrain.WayOut(map, from, done)` → `done(points, yards, wet, towns)`: 동굴이나 건물에서 나가는 제일 짧은 길을 찾아요. 1.5부터 돼요.
 - `Terrain.Follow(points)`: 길 위에서 어디쯤인지, 다음에 어디로 갈지 알려 줘요.
+
+**상대 진영 마을** (1.14부터): `towns`는 지나는 순서대로 담은 목록이에요. 없으면 빈 표예요. 하나하나는 `{ name, area, start, goal }`이에요. `name`은 게임에서 쓰는 언어의 이름이고 `area`는 areaId예요. `start = true`면 마을 안에서 출발하고, `goal = true`면 가려는 곳이 마을 안이에요(`WayOut`에서는 나가는 길의 끝이에요).
+
+```lua
+Terrain.Find(map, from, to, function(points, yards, wet, towns)
+  if not points then return end
+  for _, town in ipairs(towns) do
+    print('이 길은 ' .. town.name .. ' 마을을 지나가요')
+  end
+end)
+```
+
+길은 상대 진영 마을을 피해 가지만, 다른 길이 없거나 돌아가는 길이 너무 멀면 그래도 지나가요. 여기서 마을은 지역 전체가 아니라 경비병과 사람들 둘레에 그린 반지름 25~50야드 원들이에요.
 
 **자리 묻기**
 

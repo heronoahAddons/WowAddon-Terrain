@@ -33,9 +33,9 @@ Terrain.Cancel(guide)   -- 다 썼으면 멈춰요
 | 함수 | 하는 일 | 받는 것 |
 |---|---|---|
 | `Terrain.Guide(map, to, onStep, opts)` | 길을 찾아 따라가고, 길에서 벗어나면 다시 찾아요 | 1초에 열 번 `onStep(step, points)`. 길이 없으면 `onStep(nil, why)` |
-| `Terrain.Find(map, from, to, done, opts)` | 길 하나를 찾아요 | `done(points, yards, wet)` 또는 `done(nil, why)` |
-| `Terrain.Nearest(map, from, places, done, opts)` | 여러 곳 가운데 걸어서 제일 가까운 곳을 골라요 | `done(index, yards, points, wet)` 또는 `done(nil, why)` |
-| `Terrain.WayOut(map, from, done, opts)` | 동굴이나 건물에서 밖으로 나가는 제일 짧은 길을 찾아요 | `done(points, yards, wet)` 또는 `done(nil, why)`. 머리 위에 지붕이 없으면 `why`는 `'outside'`예요 |
+| `Terrain.Find(map, from, to, done, opts)` | 길 하나를 찾아요 | `done(points, yards, wet, towns)` 또는 `done(nil, why)` |
+| `Terrain.Nearest(map, from, places, done, opts)` | 여러 곳 가운데 걸어서 제일 가까운 곳을 골라요 | `done(index, yards, points, wet, towns)` 또는 `done(nil, why)` |
+| `Terrain.WayOut(map, from, done, opts)` | 동굴이나 건물에서 밖으로 나가는 제일 짧은 길을 찾아요 | `done(points, yards, wet, towns)` 또는 `done(nil, why)`. 머리 위에 지붕이 없으면 `why`는 `'outside'`예요 |
 | `Terrain.Follow(points)` | 길 위에서 어디쯤인지 기억해요 | 함수 하나. `where(x, y)`를 부르면 step을 줘요 |
 | `Terrain.Floors(map, x, y)` | 한 자리에 있는 층의 높이를 알려 줘요 | 높이 목록. 그 근처 지도를 읽기 전에는 비어 있어요 |
 | `Terrain.Height(map, x, y, who)` | NPC나 물건이 서 있는 층의 높이를 알려 줘요. `who`는 `{ npc = 번호 }` 또는 `{ object = 번호 }` | 바로 높이를 줘요. 모르면 `nil` |
@@ -77,11 +77,24 @@ end)
 
 **opts**에는 `faction = 'Horde'` 또는 `'Alliance'`(안 적으면 내 진영), `level`(안 적으면 내 레벨, 0이면 위험한 곳을 모두 피해요), `drops = true`(뛰어내리면 다치는 길도 허락), `water = true`(물 위를 걸을 수 있을 때)를 넣을 수 있어요.
 
+**마을**: `towns`는 길이 지나가는 상대 진영 마을을 지나는 순서대로 담은 목록이에요. 없으면 빈 표예요. 하나하나는 `{ name, area, start, goal }`이에요. `name`은 게임에서 쓰는 언어의 이름이고 `area`는 areaId예요. `start = true`면 마을 안에서 출발하고, `goal = true`면 가려는 곳이 마을 안이에요(`WayOut`에서는 나가는 길의 끝이에요). 출발하기 전에 알려 주세요.
+
+```lua
+Terrain.Find(map, from, to, function(points, yards, wet, towns)
+  if not points then return end
+  for _, town in ipairs(towns) do
+    print('이 길은 ' .. town.name .. ' 마을을 지나가요')
+  end
+end)
+```
+
+길은 상대 진영 마을을 피해 가지만, 다른 길이 없거나 돌아가는 길이 너무 멀면 그래도 지나가요. 여기서 마을은 지역 전체가 아니라 경비병과 사람들 둘레에 그린 반지름 25~50야드 원들이에요.
+
 **물**: `wet`은 길에서 물을 건너는 거리예요. 1초에 달리면 7야드, 헤엄치면 4.7야드를 가요. `water = true`를 넣은 길과 안 넣은 길을 견주면, 출발하기 전에 물 위를 걷는 주문이나 물약이 얼마나 빠른지 알려 줄 수 있어요. 계산하는 예는 [영어 안내서](README.md)에 있어요.
 
 ## 알아 두면 좋은 것
 
-- `points`와 `step`은 여럿이 같이 쓰거나 다시 쓰는 표예요. 읽기만 하고, 남겨 둘 값은 복사하세요.
+- `points`, `towns`, `step`은 여럿이 같이 쓰거나 다시 쓰는 표예요. 읽기만 하고, 남겨 둘 값은 복사하세요.
 - 답은 늘 다음 프레임이 지나서 와요. 함수를 부른 자리에서 바로 오지 않아요.
 - 지도는 처음 길을 물을 때 불러오고, 전투 중에는 불러오지 않아요. 전투 중에 처음 물으면 `Available`이 `false`예요. 그때 시작한 `Guide`는 전투가 끝나면 안내를 시작해요.
 - 걷는 길과 승강기만 찾아요. 비행과 배는 직접 이어 주세요.
