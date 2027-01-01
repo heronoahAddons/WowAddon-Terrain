@@ -1,4 +1,4 @@
--- Modified for Terrain on 2026-12-31: global and folder names changed, nothing else. From Polestar 0.5.1 (https://github.com/Polestar-Guides/polestar).
+-- Modified for Terrain on 2027-01-01: global and folder names changed, nothing else. From Polestar 0.5.1 (https://github.com/Polestar-Guides/polestar).
 -- GPL-3.0-or-later. See LICENSE and CREDITS.md.
 -- Polestar's walking router. Started from Shortest Path Forever v1.16.0 (b1ad5bd) by Cillian Berragan (GPL-3.0-or-later); modified for Polestar since 2026-10-16.
 -- Routing/PathJobs.lua: Copyright (C) 2026 Cillian Berragan (https://github.com/cjber/shortest-path-forever); Polestar's

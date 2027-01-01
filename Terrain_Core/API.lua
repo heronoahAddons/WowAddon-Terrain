@@ -1,4 +1,4 @@
--- Modified for Terrain on 2026-12-31: global and folder names changed, nothing else. From Polestar 0.5.1 (https://github.com/Polestar-Guides/polestar).
+-- Modified for Terrain on 2027-01-01: global and folder names changed, nothing else. From Polestar 0.5.1 (https://github.com/Polestar-Guides/polestar).
 -- GPL-3.0-or-later. See LICENSE and CREDITS.md.
 -- Polestar_Nav's handoff to Polestar: the global Terrain_NavEngine is the
 -- walking router's Path table (Routing/, Polestar's router, started from

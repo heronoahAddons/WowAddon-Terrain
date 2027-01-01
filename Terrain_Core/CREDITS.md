@@ -1,7 +1,7 @@
 # Where Terrain comes from
 
 Terrain is a modified copy of the walking router and walking maps of **Polestar 0.5.1** (https://github.com/Polestar-Guides/polestar,
-folders `Polestar_Nav`, `Polestar_Nav_EK` and `Polestar_Nav_Kalimdor`), made on 2026-12-31.
+folders `Polestar_Nav`, `Polestar_Nav_EK` and `Polestar_Nav_Kalimdor`), made on 2027-01-01.
 It is not made or endorsed by the Polestar authors.
 
 New: the `Terrain` folder (Terrain.lua), the functions other addons call, and `WayOut.lua`, `Water.lua`, `Height.lua` and `Heights.lua` in `Terrain_Core`.

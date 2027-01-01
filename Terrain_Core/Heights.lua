@@ -1,4 +1,4 @@
--- Heights at which creatures and objects stand, made for Terrain on 2026-12-31 by update.py. GPL-3.0-or-later (LICENSE, CREDITS.md).
+-- Heights at which creatures and objects stand, made for Terrain on 2027-01-01 by update.py. GPL-3.0-or-later (LICENSE, CREDITS.md).
 -- From the Codex of Polestar 0.5.1, which took them from CMaNGOS classic-db (https://github.com/cmangos/classic-db, GPL-3.0) and, for the
 -- places new in Forever, from the sources in its Meta.lua. One line each: id@continent:heights
 local _, ns = ...
