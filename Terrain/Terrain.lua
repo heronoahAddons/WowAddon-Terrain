@@ -378,7 +378,7 @@ local AGAIN, RETRY = 3, 30      -- seconds before looking for a new path after l
 function Terrain.Guide(map, to, onStep, opts)
   local guide = {}
   local where, path, wait, told = nil, nil, 0, nil
-  local fought = false -- found nothing when asked in combat: ask again as soon as it is over
+  local fought = false -- asked in combat, when the maps cannot load: ask again as soon as it is over
 
   local function none(why)
     if told == why then return end
@@ -401,7 +401,7 @@ function Terrain.Guide(map, to, onStep, opts)
         if points then
           path, where = points, Terrain.Follow(points)
         else
-          wait, fought = GetTime() + RETRY, fighting
+          wait, fought = GetTime() + RETRY, fighting and why == 'nodata'
           if not where then none(why) end
         end
       end, opts)
