@@ -307,5 +307,8 @@ blind(fight); go(50); assert(why == 'nodata' and asks == 1, 'combat: asked ' .. 
 over(); assert(step, 'combat: still waiting after the fight'); P.Cancel(g)
 blind(fight); over(); assert(step, 'combat over before the answer: still waiting'); P.Cancel(g)
 blind(calm); go(250); assert(why == 'nodata' and asks == 1, 'no path: did not wait'); go(70); assert(asks == 2, 'no path: never asked again')
-BOX.Terrain_NavEngine, P.Find = router, plain; P.Cancel(g)
+P.Cancel(g)
+P.Find = function(_, _, _, done) asks = asks + 1; C_Timer.After(0, function() done(nil, 'unreachable') end); return {} end
+blind(fight); over(); assert(why == 'unreachable' and asks == 1, 'no way there: asked again after the fight'); P.Cancel(g)
+P.Find = plain
 say('guide: goes on as soon as the fight is over')

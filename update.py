@@ -201,7 +201,7 @@ def walks(tmp, root, main):
     return {n: (l, f) for n, l, f in (x.split('\t') for x in r.stdout.strip().split('\n'))}
 
 
-def face_mark(): return hashlib.sha256(b''.join(open(os.path.join(HERE, 'api', n), 'rb').read() for n in ('Terrain.lua', *INSIDE))).hexdigest()[:12]
+def face_mark(): return hashlib.sha256(b''.join(open(os.path.join(HERE, 'api', n), 'rb').read() for n in ('Terrain.lua', 'icon.tga', *INSIDE))).hexdigest()[:12]
 
 
 def code(root):
