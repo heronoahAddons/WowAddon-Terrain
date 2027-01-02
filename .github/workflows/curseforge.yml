@@ -14,7 +14,7 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   upload:
@@ -44,6 +44,11 @@ jobs:
           mkdir -p out
           zip -qr "out/Terrain-$version.zip" $folders -x '*/._*' '*/.DS_Store'
           echo "ZIP=out/Terrain-$version.zip" >> "$GITHUB_ENV"
+
+      # 커스포지에 올리는 것과 같은 파일을 릴리즈에도 붙인다. 다시 돌리면 같은 이름을 덮어쓴다
+      - name: 깃허브 릴리즈에 첨부
+        if: ${{ !inputs.check }}
+        run: gh release upload "$TAG" "$ZIP" --clobber
 
       - name: 업로드
         run: |
